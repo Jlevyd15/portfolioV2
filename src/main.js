@@ -1,0 +1,59 @@
+import { Drive } from './drive.js';
+
+const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)], root = document.documentElement;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stops = $$('[data-stop]').sort((a, b) => a.dataset.stop - b.dataset.stop).map((el) => ({ el, sign: el.dataset.sign, short: el.dataset.short, years: el.querySelector('.yrs').textContent }));
+
+// If the drive can't start for any reason, the readable page takes over.
+if (root.classList.contains('drive')) start().catch((e) => { console.error(e); root.classList.remove('drive'); $('#list').inert = false; });
+
+async function start() {
+  $('#list').inert = true;
+  const { createScene } = await import('./scene.js'), scene = await createScene($('#stage'), stops, calm);
+  const car = new Drive(stops.map((q) => q.s), scene.length), { key } = car, view = { yaw: 0 };
+
+  // ---------- page ----------
+  const reading = () => document.body.classList.contains('reading');
+  const read = (on) => { document.body.classList.toggle('reading', on); $('#list').inert = !on; $('#ui').inert = on; if (on) $('#back').focus(); };
+  const route = stops.map((q, i) => { const li = document.createElement('li'), b = document.createElement('button'), name = document.createElement('span'); b.type = 'button'; name.textContent = q.short; b.append(document.createElement('i'), name); b.addEventListener('click', () => { if (car.at !== i) jump(i); }); li.append(b); $('#route ol').append(li); return b; });
+  function show() {
+    const { mode, at, next } = car; document.body.dataset.mode = mode;
+    $('#intro').hidden = mode !== 'intro'; $('#card').hidden = mode !== 'stop'; $('#dash').hidden = $('#pedals').hidden = mode !== 'drive';
+    if (mode === 'stop') { $('#card div').replaceChildren(...[...stops[at].el.children].map((c) => c.cloneNode(true))); $('#card').scrollTop = 0; $('#on').textContent = at === stops.length - 1 ? 'Another lap' : `Drive to ${stops[at + 1].short}`; }
+    $('#to').textContent = stops[next].short;
+    route.forEach((b, i) => { b.classList.toggle('done', mode !== 'intro' && (i < next || i === at)); mode === 'stop' && i === at ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
+  }
+  const fade = (then) => { $('#fade').classList.add('on'); setTimeout(() => { then(); $('#fade').classList.remove('on'); }, calm ? 0 : 260); };
+  const jump = (i) => fade(() => { car.park(i); view.yaw = 0; scene.cut(); show(); });
+  const go = () => { view.yaw = 0; if (calm) return jump(car.mode === 'intro' ? 0 : (car.at + 1) % stops.length); car.go(); show(); };   // no motion wanted: cut from stop to stop
+
+  $('#go').addEventListener('click', go); $('#on').addEventListener('click', go); $('#back').addEventListener('click', () => read(false));
+  $$('[data-list]').forEach((b) => b.addEventListener('click', () => read(true)));
+
+  // ---------- controls ----------
+  const keys = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  const press = (k) => { key[k] = 1; if (k === 'gas') car.auto = false; };
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') return read(false);
+    const k = keys[e.code]; if (!k || reading() || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault(); if (k === 'gas' && car.mode !== 'drive' && !e.repeat) go(); press(k);
+  });
+  addEventListener('keyup', (e) => { if (keys[e.code]) key[keys[e.code]] = 0; });
+  addEventListener('blur', () => { for (const k in key) key[k] = 0; });
+  $$('[data-key]').forEach((b) => {
+    const k = b.dataset.key, up = () => { key[k] = 0; b.classList.remove('down'); };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(k); b.classList.add('down'); });
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', (e) => e.preventDefault());
+  });
+  let from = null; const stage = $('#stage');
+  stage.addEventListener('pointerdown', (e) => { from = e.clientX; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', (e) => { if (from === null || car.mode === 'drive') return; const m = car.mode === 'stop' ? .7 : 3; view.yaw = Math.min(m, Math.max(-m, view.yaw + (e.clientX - from) * .006)); from = e.clientX; });
+  for (const t of ['pointerup', 'pointercancel']) stage.addEventListener(t, () => { from = null; });
+
+  // ---------- run ----------
+  const frame = (dt) => { if (car.step(dt)) show(); scene.draw(dt, car, view); $('#mph').textContent = Math.round(car.v * 2.237); };
+  show(); frame(.001); document.body.classList.add('ready');
+  if (import.meta.env.DEV && location.hash === '#still') { window.still = { car, frame, jump, scene }; return; }   // for screenshots
+  let last = performance.now();
+  requestAnimationFrame(function loop(t) { const dt = Math.min(Math.max((t - last) / 1000, .001), .05); scene.pace((t - last) / 1000); last = t; if (!reading()) frame(dt); requestAnimationFrame(loop); });
+}

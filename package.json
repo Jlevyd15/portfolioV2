@@ -1,31 +1,20 @@
 {
-  "name": "portfolioV2.0",
-  "version": "0.1.0",
+  "name": "j-levy.com",
+  "version": "3.0.0",
   "private": true,
-  "devDependencies": {
-    "react-scripts": "^3.4.1"
+  "type": "module",
+  "scripts": {
+    "start": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test"
   },
   "dependencies": {
-    "react": "^16.3.1",
-    "react-dom": "^16.3.1",
-    "react-transition-group": "^2.2.0"
+    "@fontsource/overpass": "^6.0.0",
+    "three": "^0.180.0"
   },
-  "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test --env=jsdom",
-    "eject": "react-scripts eject"
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
+  "devDependencies": {
+    "meshoptimizer": "^1.3.0",
+    "vite": "^8.4.6"
   }
 }
