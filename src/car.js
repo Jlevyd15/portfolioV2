@@ -158,7 +158,7 @@ function wheel(mats) {
 }
 
 export async function buildCar() {
-  const [res] = await Promise.all([fetch('/car.bin'), MeshoptDecoder.ready]); if (!res.ok) throw new Error('car.bin: ' + res.status);
+  const [res] = await Promise.all([fetch(import.meta.env.BASE_URL + 'car.bin'), MeshoptDecoder.ready]); if (!res.ok) throw new Error('car.bin: ' + res.status);
   const buf = await res.arrayBuffer(), [nv, ni, vl, xl] = new Uint32Array(buf, 0, 4);
   const vb = new Uint8Array(nv * 12), ib = new Uint8Array(ni * 4);
   MeshoptDecoder.decodeVertexBuffer(vb, nv, 12, new Uint8Array(buf, 16, vl)); MeshoptDecoder.decodeIndexBuffer(ib, ni, 4, new Uint8Array(buf, 16 + vl, xl));
