@@ -22,3 +22,10 @@ test('braking holds the car, and letting go lets it carry on', () => {
   const d = make(); d.go(); run(d, 2); d.key.brake = 1; run(d, 4); assert.equal(d.v, 0); assert.equal(d.mode, 'drive');
   d.key.brake = 0; assert.ok(run(d, 30)); assert.equal(d.at, 0);
 });
+test('boost goes faster, runs out, refills, and still stops in the right place', () => {
+  const d = new Drive([95, 1400], 2000); d.go(); run(d, 30); d.go(); d.key.boost = 1; let most = 0, empty = false;
+  while (!d.step(1 / 60)) { most = Math.max(most, d.v); empty ||= !d.boosting && d.fuel < .15; }
+  assert.ok(most > d.top * 1.25 && most <= d.fastest + 1); assert.ok(empty); assert.equal(d.at, 1); assert.ok(Math.abs(d.s - 1400) < .3);
+  d.key.boost = 0; run(d, 7); assert.equal(d.fuel, 1);
+});
+test('boost does nothing under braking', () => { const d = make(); d.go(); d.key.boost = d.key.brake = 1; run(d, 1); assert.equal(d.boosting, false); });

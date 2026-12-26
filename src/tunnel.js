@@ -83,9 +83,15 @@ export function buildTunnel(scene, stops, quality) {
   tunnel.add(new THREE.Mesh(ribbon([[-W + .12, 1.9], [-W + .1, 2.35]], 3), glow(0xf2f6ff, 3.2, { side: THREE.DoubleSide })));
   for (const s of [-1, 1]) tunnel.add(new THREE.Mesh(ribbon([[s * (W - .15), .22], [s * (W - .15), .28]], 3), glow(0xff0008, 1.7, { side: THREE.DoubleSide })));
 
+  // light colours the visitor can switch between; "Party" keeps changing
+  const lights = [], base = new THREE.Color(0xf2f6ff); tunnel.traverse((o) => { if (o.material?.isMeshBasicMaterial) { const c = o.material.color, k = Math.max(c.r, c.g, c.b); if (c.g > c.r * .3 && !lights.some((l) => l.m === o.material)) lights.push({ m: o.material, k }); } });
+  const COLOURS = [['White', 0xf2f6ff], ['Red', 0xff1420], ['Blue', 0x2a7bff], ['Violet', 0xa440ff], ['Party', null]]; let colour = 0; const want = new THREE.Color(base), now = new THREE.Color(base);
+  const tint = (dt, t) => { if (COLOURS[colour][1] === null) want.setHSL(t * .12 % 1, 1, .5); if (now.equals(want)) return; now.lerp(want, Math.min(1, dt * 5)); for (const { m, k } of lights) m.color.copy(now).multiplyScalar(k); };
+  const recolour = () => { colour = (colour + 1) % COLOURS.length; if (COLOURS[colour][1] !== null) want.set(COLOURS[colour][1]); return COLOURS[colour][0]; };
+
   scene.add(new THREE.HemisphereLight(0x9aa6bc, 0x101114, .45));
   const top = new THREE.DirectionalLight(0xf2f6ff, .8); top.castShadow = true; top.shadow.mapSize.set(1024, 1024); Object.assign(top.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 40 }); top.shadow.bias = -.0004; top.shadow.normalBias = .02; top.shadow.radius = 4;
   scene.add(top, top.target); scene.fog = new THREE.FogExp2(0x050607, .009); scene.background = new THREE.Color(0x000000);
 
-  return { floor, plain, follow: (p) => { top.position.copy(p).setY(30); top.target.position.copy(p); }, resize: (w, h) => rt.setSize(w * k, h * k) };
+  return { floor, plain, tint, recolour, follow: (p) => { top.position.copy(p).setY(30); top.target.position.copy(p); }, resize: (w, h) => rt.setSize(w * k, h * k) };
 }

@@ -38,14 +38,18 @@
     <h1>Take my GTI for a lap of my career.</h1>
     <p>I lead an engineering team at Turo, and I still build things. Each stop on the track is part of how I got here.</p>
     <div class="row"><button id="go" class="big" type="button">Start driving</button><button class="txt" type="button" data-list>Read it as a list</button></div>
-    <p class="hint">Arrow keys or WASD to take over. Drag to look around the car.</p>
+    <p class="hint">Arrow keys or WASD to take over, <kbd>Shift</kbd> to boost. Drag to look around the car.</p>
   </section>
   <section id="card" hidden aria-live="polite"><div></div><button id="on" class="big" type="button">Drive on</button></section>
-  <div id="dash" hidden><b id="mph">0</b> mph<span>Next stop: <em id="to"></em></span></div>
+  <div id="dash" hidden><b id="mph">0</b> mph<i id="tank" aria-hidden="true"><i></i></i><span>Next stop: <em id="to"></em></span></div>
   <div id="pedals" hidden>
     <button type="button" data-key="left" aria-label="Steer left">◀</button><button type="button" data-key="right" aria-label="Steer right">▶</button>
-    <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Gas</button>
+    <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Gas</button><button type="button" data-key="boost" class="boost">Boost</button>
   </div>
+  <div id="extras" role="group" aria-label="Car controls">
+    <button type="button" data-do="horn"><kbd>H</kbd>Horn</button><button type="button" data-do="flash"><kbd>F</kbd>Flash lights</button><button type="button" data-do="view"><kbd>C</kbd>Camera</button><button type="button" data-do="lights"><kbd>L</kbd>Light color</button><button type="button" data-do="sound" aria-pressed="false"><kbd>M</kbd>Engine sound</button>
+  </div>
+  <p id="say" role="status"></p>
   <footer>
     <nav id="route" aria-label="Stops"><ol></ol></nav>
     <button class="txt" type="button" data-list>Read it as a list</button>

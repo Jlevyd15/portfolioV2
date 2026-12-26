@@ -1,4 +1,5 @@
 import { Drive } from './drive.js';
+import { Sound } from './sound.js';
 
 const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)], root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,11 +15,11 @@ async function start() {
 
   // ---------- page ----------
   const reading = () => document.body.classList.contains('reading');
-  const read = (on) => { document.body.classList.toggle('reading', on); $('#list').inert = !on; $('#ui').inert = on; if (on) $('#back').focus(); };
+  const read = (on) => { document.body.classList.toggle('reading', on); $('#list').inert = !on; $('#ui').inert = on; if (on) { $('#back').focus(); sound.drive(null); } };
   const route = stops.map((q, i) => { const li = document.createElement('li'), b = document.createElement('button'), name = document.createElement('span'); b.type = 'button'; name.textContent = q.short; b.append(document.createElement('i'), name); b.addEventListener('click', () => { if (car.at !== i) jump(i); }); li.append(b); $('#route ol').append(li); return b; });
   function show() {
     const { mode, at, next } = car; document.body.dataset.mode = mode;
-    $('#intro').hidden = mode !== 'intro'; $('#card').hidden = mode !== 'stop'; $('#dash').hidden = $('#pedals').hidden = mode !== 'drive';
+    $('#intro').hidden = mode !== 'intro'; $('#card').hidden = mode !== 'stop'; $('#dash').hidden = $('#pedals').hidden = mode !== 'drive'; $('[data-do=view]').hidden = mode !== 'drive'; $('#extras').hidden = mode === 'intro';
     if (mode === 'stop') { $('#card div').replaceChildren(...[...stops[at].el.children].map((c) => c.cloneNode(true))); $('#card').scrollTop = 0; $('#on').textContent = at === stops.length - 1 ? 'Another lap' : `Drive to ${stops[at + 1].short}`; }
     $('#to').textContent = stops[next].short;
     route.forEach((b, i) => { b.classList.toggle('done', mode !== 'intro' && (i < next || i === at)); mode === 'stop' && i === at ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
@@ -31,11 +32,20 @@ async function start() {
   $$('[data-list]').forEach((b) => b.addEventListener('click', () => read(true)));
 
   // ---------- controls ----------
-  const keys = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  const keys = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ShiftLeft: 'boost', ShiftRight: 'boost' };
   const press = (k) => { key[k] = 1; if (k === 'gas') car.auto = false; };
+  const sound = new Sound(); let hush = 0; const say = (t) => { $('#say').textContent = t; $('#say').classList.add('on'); clearTimeout(hush); hush = setTimeout(() => $('#say').classList.remove('on'), 1400); };
+  const extras = {
+    horn: () => sound.horn(), flash: () => scene.flash(), lights: () => say(`Lights: ${scene.recolour()}`),
+    view: () => { if (car.mode === 'drive') say(`Camera: ${scene.view()}`); },
+    sound: () => { const on = sound.toggle(); $('[data-do=sound]').setAttribute('aria-pressed', on); say(`Engine sound ${on ? 'on' : 'off'}`); },
+  }, shortcuts = { KeyH: 'horn', KeyF: 'flash', KeyC: 'view', KeyL: 'lights', KeyM: 'sound' };
+  $$('[data-do]').forEach((b) => b.addEventListener('click', () => extras[b.dataset.do]()));
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') return read(false);
-    const k = keys[e.code]; if (!k || reading() || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (reading() || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (shortcuts[e.code] && !$('#extras').hidden) { if (!e.repeat) extras[shortcuts[e.code]](); return; }
+    const k = keys[e.code]; if (!k) return;
     e.preventDefault(); if (k === 'gas' && car.mode !== 'drive' && !e.repeat) go(); press(k);
   });
   addEventListener('keyup', (e) => { if (keys[e.code]) key[keys[e.code]] = 0; });
@@ -51,7 +61,7 @@ async function start() {
   for (const t of ['pointerup', 'pointercancel']) stage.addEventListener(t, () => { from = null; });
 
   // ---------- run ----------
-  const frame = (dt) => { if (car.step(dt)) show(); scene.draw(dt, car, view); $('#mph').textContent = Math.round(car.v * 2.237); };
+  const frame = (dt) => { if (car.step(dt)) show(); scene.draw(dt, car, view); sound.drive(car); $('#mph').textContent = Math.round(car.v * 2.237); $('#tank i').style.transform = `scaleX(${car.fuel.toFixed(3)})`; $('#dash').classList.toggle('hot', car.boosting); };
   show(); frame(.001); document.body.classList.add('ready');
   if (import.meta.env.DEV && location.hash === '#still') { window.still = { car, frame, jump, scene }; return; }   // for screenshots
   let last = performance.now();
