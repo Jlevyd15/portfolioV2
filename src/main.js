@@ -128,7 +128,7 @@ async function start() {
     if (now === race) {
       if (news === 'go') { sound.beep(true); say('Go'); } if (race.hit) sound.knock(race.hit);
       const n = race.number; if (race.mode === 'count') { if ($('#count b').textContent !== `${n}`) { $('#count b').textContent = n; sound.beep(false); } } else $('#count b').textContent = '';
-      $('#lap b').textContent = clock(race.time, 1); $('#dash').classList.toggle('slide', race.slide > .25 || race.off);
+      $('#lap b').textContent = clock(race.time, 1); $('#dash').classList.toggle('slide', race.slide > .25);
     }
     scene.draw(dt, now, view); sound.drive(now); $('#mph').textContent = Math.round(now.v * 2.237); $('#tank i').style.transform = `scaleX(${now.fuel.toFixed(3)})`; $('#dash').classList.toggle('hot', now.boosting);
   };

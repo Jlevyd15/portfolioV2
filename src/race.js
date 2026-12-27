@@ -1,13 +1,12 @@
 // One lap against the clock. No drawing here, so it can be tested on its own.
 // The car follows the road, and steering moves it across. A bend carries it outwards: a little when the tyres hold, more and more past their limit.
-// Everything here changes gradually with speed. Steering always works, just less so the faster the corner is taken.
-const TOP = 40, PULL = 10.5, COAST = -2.5, BRAKE = 13, BOOST = { top: 62, pull: 19, use: .3, refill: .13 };   // metres and seconds
+// Only the brake, lifting off and the walls slow the car. Everything here changes gradually with speed. Steering always works, just less so the faster the corner is taken.
+const TOP = 40, PULL = 10.5, COAST = -2.5, EASE = -1.2, BRAKE = 13, BOOST = { top: 62, pull: 19, use: .3, refill: .13 };   // metres and seconds
 const GRIP = 10.5;            // most sideways acceleration the tyres can hold
 const ACROSS = 7.5, TURN = 8; // sideways speed at full steering, and how fast the car takes it up
-const LEAN = 1.6, WIDE = 6.5; // how fast a bend carries the car outwards: at the limit of grip, and on top of that when well past it
-const FADE = 7, LEFT = .6;    // how far past the limit "well past" is, and the share of steering that is left there
-const SCRUB = 22, COOL = .4;  // speed lost to sliding tyres, and how fast they recover
-const ROAD = 6.2, WALL = 8.3; // from the middle to where the car leaves the road, and to where it touches the wall
+const LEAN = 1.6, WIDE = 9; // how fast a bend carries the car outwards: at the limit of grip, and on top of that when well past it
+const FADE = 7, LEFT = .8;    // how far past the limit "well past" is, and the share of steering that is left there
+const WALL = 8.3;             // from the middle to where the car touches the wall
 const STEP = 1 / 120, COUNT = 2.4;
 export const LINE = 470, GRID = 14;   // where the lap starts and ends, and how far behind it the car waits
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -23,7 +22,7 @@ export class Race {
   get number() { return Math.max(1, Math.ceil(this.wait / COUNT * 3)); }
   bend(s) { const n = this.bends.length, f = s / this.length * n, i = Math.floor(f); return this.bends[i % n] + (this.bends[(i + 1) % n] - this.bends[i % n]) * (f - i); }
   // back to the grid, with the countdown running
-  line() { Object.assign(this, { mode: 'count', s: LINE - GRID, gone: 0, lat: 0, across: 0, v: 0, steer: 0, pitch: 0, nose: 0, slide: 0, scrub: 0, off: false, hit: 0, hits: 0, touching: false, fuel: 1, boosting: false, wait: COUNT, time: 0, spare: 0 }); }
+  line() { Object.assign(this, { mode: 'count', s: LINE - GRID, gone: 0, lat: 0, across: 0, v: 0, steer: 0, pitch: 0, nose: 0, slide: 0, hit: 0, hits: 0, touching: false, fuel: 1, boosting: false, wait: COUNT, time: 0, spare: 0 }); }
 
   // Fixed steps, so a lap is the same on a slow phone and a fast laptop. Returns 'go' or 'done' when that happens.
   step(dt) {
@@ -38,18 +37,14 @@ export class Race {
     this.boosting = racing && !!key.boost && !key.brake && this.fuel > (this.boosting ? 0 : .12);
     this.fuel = clamp(this.fuel + (this.boosting ? -BOOST.use : BOOST.refill) * dt, 0, 1);
     let a = COAST;
-    if (racing && key.gas) a = Math.max(PULL * (1 - v / TOP) + .4, COAST);
+    if (racing && key.gas) a = Math.max(PULL * (1 - v / TOP) + .4, EASE);
     if (this.boosting) a = BOOST.pull * (1 - v / BOOST.top) + 1;
     if (!racing) a = -8; else if (key.brake) a = -BRAKE;
-    this.off = Math.abs(this.lat) > ROAD;
-    if (this.off) a -= v * .1;
-    a -= this.scrub * SCRUB;
     // across it: the bend asks for more sideways grip with the square of the speed
     const want = racing ? key.right - key.left : clamp(-this.lat * .5, -1, 1), rate = v / (1 - k * this.lat), need = k * v * rate;
     this.steer += (want - this.steer) * Math.min(1, dt * (want ? 12 : 16));
-    const grip = GRIP * (key.brake ? .85 : 1) * (this.off ? .75 : 1), load = Math.abs(need) / grip;
+    const grip = GRIP * (key.brake ? .85 : 1), load = Math.abs(need) / grip;
     this.slide += (clamp((load - 1) * grip / FADE, 0, 1) - this.slide) * Math.min(1, dt * 8);
-    this.scrub += (this.slide - this.scrub) * Math.min(1, dt * (this.slide > this.scrub ? 8 : COOL));   // sliding costs speed, and for a moment afterwards
     const push = racing ? -Math.sign(need) * (LEAN * Math.min(load, 1) + WIDE * this.slide) : 0;
     this.across += (this.steer * Math.min(ACROSS, v * .35) * (1 - (1 - LEFT) * this.slide) + push - this.across) * Math.min(1, dt * TURN);
     this.v = Math.max(0, v + a * dt); this.lat += this.across * dt;
@@ -57,7 +52,7 @@ export class Race {
     const side = Math.sign(this.lat);
     if (Math.abs(this.lat) >= WALL) {
       const into = Math.max(0, this.across * side); this.lat = side * WALL;
-      if (into > .8) { this.hit = Math.max(this.hit, into); if (!this.touching) this.hits++; this.v *= 1 - Math.min(.45, .14 + into * .04); this.touching = true; }
+      if (into > .8) { this.hit = Math.max(this.hit, into); if (!this.touching) this.hits++; this.v *= 1 - Math.min(.5, .1 + into * .07); this.touching = true; }
       this.across = -side * into * .3; this.v = Math.max(Math.min(this.v, 14), this.v - 9 * dt);
     } else if (Math.abs(this.lat) < WALL - .6) this.touching = false;
     if (this.v < .5) this.across *= Math.exp(-dt * 8);
