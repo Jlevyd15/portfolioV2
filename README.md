@@ -6,9 +6,10 @@ Jeremy Levy's personal site: drive a black GTI round a track, stopping at each j
 npm install
 npm start        # work on it locally
 npm test         # checks how the car drives and stops
-npm run build    # writes ./build, which Firebase Hosting serves
+npm run build    # writes ./build, which Vercel serves
 ```
 
+- **Hosting:** Vercel builds every push. Merging to `master` updates the live site; other branches get their own preview link.
 - **Words** live in `index.html`, once. The drive reads its stops from there (`data-stop` is the order on the track).
 - `src/drive.js` moves the car, `src/scene.js` points the camera and draws each frame, `src/scenes.js` is what stands around the track, `src/car.js` is the car.
 - `src/light.js` works out the light and every reflection in the shader, so there are no reflection textures to redraw each frame. `src/post.js` adds the glare and the final colour.
