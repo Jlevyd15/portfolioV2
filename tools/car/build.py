@@ -109,7 +109,7 @@ for (U,P,scope,w,bev) in gaps:
 add(PAINT,V,m.t,N)
 def walls(mat,tr,depth,inward=None,n=None,flare=0):
     b=boundary(tr); b=b[(V[b][:,:,2]>1e-4).any(1)]; nn=N0[b.ravel()].reshape(-1,2,3) if inward is None else -np.broadcast_to(inward,(len(b),2,3))
-    A=V[b]; D=A-nn*depth; q=np.stack([A[:,0],A[:,1],D[:,1],D[:,0]],1).reshape(-1,3); i=np.arange(len(b))[:,None]*4; facet(mat,q,np.vstack([i+[0,2,1],i+[0,3,2]]),50)
+    A=V[b]; D=A-nn*depth; q=np.stack([A[:,0],A[:,1],D[:,1],D[:,0]],1).reshape(-1,3); i=np.arange(len(b))[:,None]*4; facet(mat,q,np.vstack([i+[0,1,2],i+[0,2,3]]),50)   # facing into the opening
 N0=nrm(V)
 def inset(mat,tr,depth): 
     u,i=np.unique(tr,return_inverse=True); parts.append((mat,V[u]-N0[u]*depth,N0[u],i.reshape(tr.shape)))
