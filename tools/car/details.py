@@ -124,13 +124,15 @@ def onr(P,n=44):
         c=(a+b)/2; q[:]=np.stack([4.26-(P[:,0]-c),P[:,1],c],1); k=f(q)<0; a=np.where(k,c,a); b=np.where(k,b,c)
     return q
 add(TAIL,V,patch['tl'],N0); walls(BLACK,patch['tl'],.045); inset(DARK,patch['tl'],.045)
-# lens split where the hatch opens, light guides behind
-T1=[(.74,.935),(1.02,.937),(1.075,.928),(1.13,.888),(1.175,.846),(1.10,.842),(.96,.840),(.79,.843)]; T2=[(.665,.940),(.56,.934),(.505,.920),(.49,.895),(.53,.868),(.62,.846),(.705,.838)]
-tube(LEDR,sink(onr(T1,70),.014),.0062,8); tube(LEDR,sink(onr(T2,60),.014),.0062,8)
-for y0 in(.905,.875): tube(LEDR,sink(onr([(.76,y0),(1.05-(.905-y0)*-1.2,y0)],20),.022),.003,6)
-tube(LEDR,sink(onr([(.555,.897),(.66,.893)],20),.022),.003,6)
-strip(PLATE,sink(onr([(.80,.818),(1.16,.813)],24),.018),.012,0); strip(PLATE,sink(onr([(.60,.823),(.715,.818)],20),.018),.012,0)
-g_=onr([(.722,.965),(.731,.885),(.738,.795)],40); strip(DARK,g_,.0045,.0006,thick=.002)
+# lens split where the hatch opens, light guides behind: nested lines that turn down at both ends
+def ribbon(mat,up,lo,d,n=30):   # a band between two lines on the lamp
+    p=np.vstack([sink(onr(up,n),d),sink(onr(lo,n),d)]); nn_=nrm(p); i=np.arange(n-1); parts.append((mat,p,nn_,orient(p,nn_,np.vstack([np.stack([i,i+1,i+n],1),np.stack([i+1,i+n+1,i+n],1)]))))
+for L_,r_ in(([(.775,.931),(1.050,.931),(1.098,.880),(1.112,.852)],.0042),([(.775,.904),(1.015,.904),(1.058,.852)],.0034),([(.775,.876),(.98,.876),(1.003,.852)],.0026),
+             ([(.742,.931),(.60,.921),(.535,.910),(.490,.866)],.0042),([(.742,.904),(.60,.896),(.555,.888),(.528,.862)],.0034),([(.742,.876),(.62,.870),(.585,.860)],.0026)):
+    tube(LEDR,sink(onr(L_,50),.012),r_,6)
+ribbon(PLATE,[(.772,.834),(1.13,.830)],[(.772,.808),(1.15,.805)],-.0006); ribbon(PLATE,[(.744,.833),(.575,.832)],[(.744,.806),(.575,.826)],-.0006)
+for y0,y1 in((.915,.893),(.880,.848)): e_=lambda y:1.232-.108*(y-.800)/.145; ribbon(REFL,[(e_(y0)-.050,y0),(e_(y0)-.012,y0)],[(e_(y1)-.055,y1),(e_(y1)-.012,y1)],.004,8)
+g_=onr([(.757,.962),(.7575,.885),(.758,.792)],40); strip(DARK,g_,.0045,.0006,thick=.002)
 parts.append((REFL,V-N0*.002,N0,patch['rf']))
 # ---------- badges
 def vw(O,nn,R,h=.006):
@@ -162,7 +164,7 @@ def gti(mat,O,X,Y,h,w=1.15,d=.004,grow=0):
         if grow: q_=np.array(Pg(q_).buffer(grow,join_style=2).exterior.coords)[:-1]
         prism(mat,q_,np.array(O)+X*x*h,X,Y,d); x+=(g[:,0].max()*w+.26)
 a0=len(parts); q=project(np.array([[0,.622,.335],[0,.622,.255]]),0,-.06,.4); gti(RED,q[0]+[-.004,0,0],q[1]-q[0],[0,1,0],.030,d=-.005); gti(CHROME,q[0]+[-.0025,0,0],q[1]-q[0],[0,1,0],.030,d=-.0035,grow=.0016); single(a0,1)     # on the car's right of the grille
-a0=len(parts); q=np.array([[0,.760,.545],[0,.760,.42]]); q=project(q,0,4.4,3.9); gti(RED,q[0]+[.004,0,0],q[1]-q[0],[0,1,0],.028); gti(CHROME,q[0]+[.003,0,0],q[1]-q[0],[0,1,0],.028,d=.0035,grow=.0016); 
+a0=len(parts); q=np.array([[0,.733,.545],[0,.733,.42]]); q=project(q,0,4.4,3.9); gti(RED,q[0]+[.004,0,0],q[1]-q[0],[0,1,0],.028); gti(CHROME,q[0]+[.003,0,0],q[1]-q[0],[0,1,0],.028,d=.0035,grow=.0016); 
 single(a0,-1)
 sw=np.array([(0,0),(.070,0),(.087,-.007),(.135,-.006),(.120,-.022),(.095,-.027),(0,-.021)]); rd=np.array([(.003,-.003),(.067,-.003),(.083,-.010),(.089,-.023),(.003,-.018)])
 for sg in(1,-1):   # fender badge: a chrome blade pointing forwards, red at the door end
@@ -174,24 +176,31 @@ for sg in(1,-1):   # fender badge: a chrome blade pointing forwards, red at the 
 # fuel flap, right side
 a0=len(parts); P=smooth(np.array([(3.42,.835),(3.405,.90),(3.425,.945),(3.53,.955),(3.64,.95),(3.66,.93),(3.645,.86),(3.615,.83),(3.52,.823)]),90,True,.012); P=np.vstack([P,P[:2]]); q=project(np.c_[P,np.zeros(len(P))],2,.95,.4); strip(DARK,q,.0042,.0005,thick=.001); single(a0,1)
 # ---------- mirrors, handles, spoiler, aerial
-def mir(p):
-    s,y,z=(p+[0,.014,.018]).T; x=(z-.945)/.105; top=1.063-.010*x-.026*np.clip(x,0,2)**4; bt=.966-.002*x+.022*np.clip(x,0,2)**4
-    a=np.maximum(y-top,bt-y); fr=1.555+.085*((y-1.01)/.05)**2*.5+.05*np.clip(x,-1,2)**2-s; bk=s-1.672-.02*x; b=B.smax(a,fr*.8,.045); b=B.smax(b,np.abs(z-.935)-.112,.035); b=B.smax(b,bk,.010); return b
-def arm(p):
-    s,y,z=p.T; return B.smax(np.maximum(np.abs(z-.84)-.09,0*z-1),B.smax(np.abs(y-.955-.10*(z-.84))-.017,np.abs(s-1.60)-.055,.02),.015)
-class _S: 
+def mir(p):   # teardrop: tallest near the car, a point low at the outer end, flatter underneath
+    s,y,z=p.T; t=np.clip((z-.822)/.178,0,1.05); q=np.clip(1-t**2.2,0,1)**.62; k=np.clip(1-t**2.6,0,1)**.55
+    a=np.where(y>.976,(y-.976)-.071*q,(.976-y)-.060*k)*.85
+    u=np.clip((y-.976)/.071,0,1.2); v=np.clip((.976-y)/.060,0,1.2); fr=1.490+.105*u**1.5+.045*v**2+.075*np.clip(t,0,1)**3
+    b=B.smax(a,(fr-s)*.7,.030); b=B.smax(b,.824-z,.028); b=B.smax(b,z-.999,.012); return B.smax(b,s-1.648-.012*t,.010)
+def arm(p):   # from under the housing down and in to the door
+    s,y,z=p.T; m=.931-.45*np.clip(.885-z,0,1); return B.smax(np.maximum(.74-z,z-.925),B.smax(np.abs(y-m)*.86-.0175,np.abs(s-1.555+.35*(.885-z))-.056,.034),.015)
+class _S:
     m=ALU
-    def __call__(s,c): return (c[:,0]>1.66)&(np.abs(c[:,2]-.927)<.090)&(np.abs(c[:,1]-1.0)<.037)
-blob(PAINT,mir,(1.5,.91,.77),(1.72,1.08,1.07),.008 if FINE else .012,_S()); blob(BLACK,arm,(1.5,.92,.73),(1.70,1.0,.96),.010)
-q=np.stack([np.linspace(1.60,1.585,14),np.full(14,1.0),np.linspace(.90,1.035,14)],1)
+    def __call__(s,c): return (c[:,0]>1.640)&(mir(np.stack([np.full(len(c),1.61),c[:,1],c[:,2]],1))<-.010)
+blob(PAINT,mir,(1.46,.89,.79),(1.69,1.07,1.03),.0065 if FINE else .010,_S()); blob(BLACK,arm,(1.45,.80,.72),(1.66,.99,.95),.009)
 def handle(s0,y0):
     zz=project(np.array([[s0,y0,0.]]),2,.98,.6)[0,2]
     def h_(p):
         s,y,z=p.T; e=(s-s0)/.105; a=np.hypot((y-y0-.004*e)/1.0,(z-(zz+.0085-.012*e**4))*1.35)-.0135; return B.smax(a,np.abs(s-s0)-.105,.012)
     blob(PAINT,h_,(s0-.12,y0-.03,zz-.03),(s0+.12,y0+.03,zz+.04),.0055)
-z_=np.linspace(.845,1.018,20); p_=np.stack([0*z_,.978+.05*(z_-.845),z_],1); a=np.full(20,1.45);b=np.full(20,1.66)   # turn signal along the mirror
-for _ in range(24): p_[:,0]=(a+b)/2; k=mir(p_)>0; a=np.where(k,p_[:,0],a); b=np.where(k,b,p_[:,0])
-n_=nrm(p_,mir); p_+=n_*.0012; h_=np.array([0,.0045,0]); v=np.vstack([p_-h_,p_+h_]); i=np.arange(19); nn_=np.vstack([n_,n_]); parts.append((CHROME,v,nn_,orient(v,nn_,np.vstack([np.stack([i,i+1,i+20],1),np.stack([i+1,i+21,i+20],1)]))))
+def ribm(mat,z,y,h,off):   # a band round the front of the mirror
+    n=len(z); o=[]
+    for sg in(-1,1):
+        p=np.stack([0*z,y+sg*h,z],1); a=np.full(n,1.42); b=np.full(n,1.63)
+        for _ in range(26): p[:,0]=(a+b)/2; k=mir(p)>0; a=np.where(k,p[:,0],a); b=np.where(k,b,p[:,0])
+        o.append(p)
+    p=np.vstack(o); nn_=nrm(p,mir); p=p+nn_*off; i=np.arange(n-1); parts.append((mat,p,nn_,orient(p,nn_,np.vstack([np.stack([i,i+1,i+n],1),np.stack([i+1,i+n+1,i+n],1)]))))
+z_=np.linspace(.888,.992,26); e_=(z_-.888)/.104; ribm(PLATE,z_,.957+.013*e_,.0075*np.clip(e_*5,.25,1),.0024)   # turn signal
+z_=np.linspace(.832,.992,34); e_=(z_-.888)/.104; ribm(DARK,z_,.947+.013*e_,np.full(34,.0014),.0008)   # joint above the lower cover
 handle(2.255,.846); handle(3.175,.874)
 def spo(p):
     s,y,z=p.T; e=(z/.60)**2; top=B.roof(np.clip(s,0,3.99))-np.maximum(s-3.99,0)*.2+.003-.05*np.abs(z/.6)**2.6*1.0; a=np.maximum(y-top,(top-.050-.05*np.clip(3.97-s,0,1))-y); b=B.smax(a,s-(4.0-.135*e),.012); b=B.smax(b,(z-.515+.95*(y-1.29)+.25*np.clip(s-3.8,0,1))*.72,.03); return np.maximum(b,3.80+.0*z-s)

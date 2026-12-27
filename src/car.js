@@ -67,7 +67,7 @@ export async function buildCar(cube) {
   const white = lamp(0xeaf1ff), red = lamp(0xff0a12), amber = std(0xb84a06, .25, 0, { emissive: 0xff5a00, emissiveIntensity: .16 });
   const M = {
     [PAINT]: paint, [GLASS]: glass(cube, .74, 0x010202), [BLACK]: live(std(0x030304, .08), cube), [SATIN]: std(0x0b0c0d, .5), [LENS]: glass(cube, .05), [DARK]: std(0x040405, .85, 0, { envMapIntensity: .35 }),
-    [CHROME]: std(0xe6e8ec, .2, 1, { envMapIntensity: 1.7, emissive: 0xc8ccd4, emissiveIntensity: .05 }), [RED]: std(0xc00510, .3, 0, { emissive: 0x600004, emissiveIntensity: .8 }), [LED_WHITE]: white, [LED_RED]: red, [TAIL]: glass(cube, .42, 0x5a0004, .06), [MESH]: std(0x141517, .34),
+    [CHROME]: std(0xe6e8ec, .2, 1, { envMapIntensity: 1.7, emissive: 0xc8ccd4, emissiveIntensity: .05 }), [RED]: std(0xc00510, .3, 0, { emissive: 0x600004, emissiveIntensity: .8 }), [LED_WHITE]: white, [LED_RED]: red, [TAIL]: glass(cube, .5, 0x3d0006, .05), [MESH]: std(0x141517, .34),
     [RUBBER]: std(0x0c0c0d, .82), [AMBER]: amber, [WHITE]: std(0xb9a9a9, .3), [REFLECTOR]: std(0x9c0208, .15, 0, { emissive: 0x7a0004, emissiveIntensity: .6 }), [SEAT]: std(0x141416, .5),
     [ALLOY]: std(0xdfe2e6, .36, .45, { envMapIntensity: 1.8, emissive: 0xaab0ba, emissiveIntensity: .1 }), [CALIPER]: std(0xb00a12, .3), [DISC]: std(0x85878c, .3, 1),
   };
