@@ -26,7 +26,7 @@ K=dict(
  cw=[(.9,.835),(1.0,.80),(1.1,.755),(1.2,.705),(1.3,.65),(1.38,.60),(1.45,.55)],
  cpl=[(1.0,-.06),(1.5,-.03),(2.0,0),(2.8,.0),(3.4,-.012),(3.9,-.05),(4.2,-.09)],
  co=[(0,.055),(1,.36),(2,3.6),(3,.17),(4,.13),(5,.05),(6,.10),(7,.05)])
-W=dict(hood=.09,bottom=.1,nose=.022,tail=.022,plan=.16,sect=.011,roof=.07,back=.03,cw=.03,cpl=.2)
+W=dict(hood=.09,bottom=.1,nose=.022,tail=.012,plan=.16,sect=.011,roof=.07,back=.06,cw=.03,cpl=.2)
 def setk(k):
     for n,v in k.items():
         if n!='co': globals()[n]=C(*v,w=W.get(n,0))
@@ -35,7 +35,7 @@ setk(K)
 def sdf(s,y,z,bare=False):
     z=np.sqrt(z*z+1e-6)
     r1=np.hypot(s-FX,y-WY); r2=np.hypot(s-RX,y-WY)
-    fl=.013*(G(r1,.375,.045)+G(r2,.375,.05))*(y>WY-.2)
+    fl=.013*(1/(1+np.exp((r1-.408)/.0075))+1/(1+np.exp((r2-.412)/.0075)))*(y>WY-.2)   # a flat lip round each wheel, ending in a crease
     # lower body
     dent=.010*(np.exp(-((s-2.255)/.085)**4-((y-.845)/.030)**2)+np.exp(-((s-3.175)/.085)**4-((y-.873)/.030)**2))
     pl=.020/(1+np.exp((smax((z-.32)*.8+(y-.51)*.45,np.abs(y-.507)-.052,.03))/.014))*(s>4)
@@ -46,13 +46,14 @@ def sdf(s,y,z,bare=False):
     side=z-(plan(s)-sect(y)+fl)+dent
     zz=np.clip(z/.88,0,1.2)
     nf=nose(y)+co[1]*zz**co[2]+.05*zz**2-s
-    tf=s-(tail(y)-co[3]*zz**4-.035*zz**2)+pl
+    up=np.clip((y-.90)/.11,0,1); up=up*up*(3-2*up)   # the corner tightens towards the glass, and the bumper's shoulder climbs as it goes round
+    tf=s-(tail(y-.046*np.clip(z/.62,0,1.4)**3*np.clip((.80-y)/.1,0,1))-(co[3]+.34*up)*zz**4-.035*zz**2)+pl
     a=smax(top,side,.05); a=smax(a,bot,.05); a=smax(a,nf*.85,.055); a=smax(a,tf,.035)
     # cabin
     top2=(y-roof(s)+co[5]*(np.abs(z)/.6)**2.4)*.9
     ws=np.clip(1.9-s,0,1); top2=top2+co[4]*ws*(z/.7)**2.5
     side2=(z-(cw(y)+cpl(s)))*.93
-    bk=(s-(back(y)-co[6]*(z/.6)**3))*.93
+    bk=(s-(back(y)-co[6]*(z/.6)**4))*.93
     b=smax(top2,side2,.06); b=smax(b,bk,.03); b=np.maximum(b,.8-y)
     f=smin(a,b,.022)
     if bare: return f

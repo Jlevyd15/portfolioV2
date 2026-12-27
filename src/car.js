@@ -136,7 +136,8 @@ export async function buildCar() {
   const car = new THREE.Group(), body = new THREE.Group(), wheels = [], steer = [], meshes = []; car.add(body);
   const mesh = (id, both) => { const m = new THREE.Mesh(geometry(parts.get(id), both), material(id)); m.frustumCulled = false; if ([GLASS, LENS, TAIL].includes(id)) m.renderOrder = 4; return m; };
   for (const id of parts.keys()) if (id < 200) body.add(mesh(id, id < 100));
-  const extra = flares(); body.add(plates(), extra); const floor = new THREE.Mesh(new THREE.BoxGeometry(3.9, .05, 1.35), new THREE.MeshBasicMaterial({ color: 0x000000 })); floor.position.set(0, .2, 0); body.add(floor);
+  const extra = flares(); body.add(plates(), extra); const floor = new THREE.Mesh(new THREE.BoxGeometry(3.5, .05, 1.35), new THREE.MeshBasicMaterial({ color: 0x000000 })); floor.position.set(.17, .21, 0);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(.02, .2, .9), floor.material); back.position.set(NOSE - 3.98, .36, 0); body.add(floor, back);   // behind the rear honeycomb
 
   const turning = [...parts.keys()].filter((id) => id >= 200 && id < 300).map((id) => mesh(id)), still = [...parts.keys()].filter((id) => id >= 300).map((id) => mesh(id));
   for (const [x, front] of [[AXLE.f, 1], [AXLE.r, 0]]) for (const sd of [1, -1]) {
