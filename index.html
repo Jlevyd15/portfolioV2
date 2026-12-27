@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jeremy Levy, Senior Engineering Manager</title>
+<meta name="description" content="Jeremy Levy leads an engineering team at Turo and still builds things. Drive a black GTI through the story, or read it as a list.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050607">
+<link rel="canonical" href="https://j-levy.com/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://j-levy.com/">
+<meta property="og:title" content="Jeremy Levy, Senior Engineering Manager">
+<meta property="og:description" content="Take my GTI for a lap of my career.">
+<meta property="og:image" content="https://j-levy.com/share.jpg">
+<meta property="og:image:alt" content="A black hatchback in a tunnel of light, beside the words Take my GTI for a lap of my career.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/src/style.css">
+<script>
+  // Browsers that can't draw the drive get the readable page straight away.
+  try { if (document.createElement('canvas').getContext('webgl2')) document.documentElement.classList.add('drive'); } catch (e) {}
+</script>
+</head>
+<body data-mode="intro">
+
+<div id="ui">
+  <div id="stage" aria-hidden="true"></div>
+  <div id="fade"></div>
+  <header>
+    <p class="name">Jeremy Levy</p>
+    <nav aria-label="Contact">
+      <a href="https://www.linkedin.com/in/jeremy-levy-9a3b9058/">LinkedIn</a>
+      <a href="https://github.com/Jlevyd15">GitHub</a>
+      <a href="mailto:jlevyd@gmail.com">Email</a>
+    </nav>
+  </header>
+  <section id="intro">
+    <h1>Take my GTI for a lap of my career.</h1>
+    <p>I lead an engineering team at Turo, and I still build things. Each stop on the track is part of how I got here.</p>
+    <div class="row"><button id="go" class="big" type="button">Start driving</button><button class="txt" type="button" data-list>Read it as a list</button></div>
+    <div class="scenes" data-scenes role="group" aria-label="Scene"></div>
+    <p class="hint">Arrow keys or WASD to take over, <kbd>Shift</kbd> to boost, <kbd>K</kbd> for all controls. Drag to look around the car.</p>
+  </section>
+  <section id="card" hidden aria-live="polite"><div></div><button id="on" class="big" type="button">Drive on</button></section>
+  <div id="dash" hidden><b id="mph">0</b> mph<i id="tank" aria-hidden="true"><i></i></i><span>Next stop: <em id="to"></em></span></div>
+  <div id="pedals" hidden>
+    <button type="button" data-key="left" aria-label="Steer left">◀</button><button type="button" data-key="right" aria-label="Steer right">▶</button>
+    <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Gas</button><button type="button" data-key="boost" class="boost">Boost</button>
+  </div>
+  <button id="open" type="button" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M2 6h8m6 0h2M2 14h2m6 0h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="13" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="14" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Controls<kbd>K</kbd></button>
+  <section id="menu" aria-label="Controls" hidden>
+    <h2>Scene</h2>
+    <div data-scenes role="group" aria-label="Scene"></div>
+    <h2>Car</h2>
+    <button type="button" data-do="horn">Horn<kbd>H</kbd></button><button type="button" data-do="flash">Flash lights<kbd>F</kbd></button><button type="button" data-do="view">Change camera<kbd>C</kbd></button><button type="button" data-do="lights">Light color<kbd>L</kbd></button><button type="button" data-do="sound" aria-pressed="false">Engine sound<kbd>M</kbd></button>
+    <dl><dt>Drive</dt><dd><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd><dt>Boost</dt><dd><kbd>Shift</kbd></dd></dl>
+  </section>
+  <p id="say" role="status"></p>
+  <footer>
+    <nav id="route" aria-label="Stops"><ol></ol></nav>
+    <button class="txt" type="button" data-list>Read it as a list</button>
+  </footer>
+  <p id="load">Bringing the car round…</p>
+</div>
+
+<!-- The whole story in plain HTML. The drive reads its stops from here: data-stop is the order on the track. -->
+<main id="list">
+  <div>
+    <button id="back" class="big" type="button">Back to the car</button>
+    <h1>Jeremy Levy</h1>
+    <p class="lede">Senior Engineering Manager at Turo, based in Philadelphia. I lead an engineering team, and I still build things.</p>
+    <p class="links"><a href="https://www.linkedin.com/in/jeremy-levy-9a3b9058/">LinkedIn</a> <a href="https://github.com/Jlevyd15">GitHub</a> <a href="mailto:jlevyd@gmail.com">jlevyd@gmail.com</a></p>
+
+    <section data-stop="5" data-sign="Turo" data-short="Turo, today">
+      <p class="yrs">2024–now</p><h2>Senior Engineering Manager</h2><p class="org">Turo</p>
+      <p>I lead the team that owns damage claims and trip incidentals.</p>
+      <p>We automated tolls and EV charging, and I led a large-scale move of the claims experience from web only to the native apps.</p>
+    </section>
+    <section data-stop="4" data-sign="Turo" data-short="Turo, manager">
+      <p class="yrs">2021–2024</p><h2>Engineering Manager</h2><p class="org">Turo</p>
+      <p>Nearly doubled a cross-functional engineering team, and helped several engineers earn promotions into senior roles.</p>
+    </section>
+    <section data-stop="3" data-sign="Turo" data-short="Turo, engineer">
+      <p class="yrs">2018–2021</p><h2>Senior, then Staff Software Engineer</h2><p class="org">Turo</p>
+      <p>Built the first way for hosts and guests to settle damage claims between themselves, instead of through Turo. It became a widely used path for claims and saved the company money.</p>
+      <p>Also rewrote the web checkout and integrated Stripe for host payouts.</p>
+    </section>
+    <section data-stop="2" data-sign="Wells Fargo" data-short="Wells Fargo">
+      <p class="yrs">2015–2018</p><h2>Web Developer</h2><p class="org">Wells Fargo</p>
+      <p>Development lead for the bank’s internal React component system.</p>
+      <p>Supported four teams building reusable components from the design system behind Wells Fargo’s web pages.</p>
+    </section>
+    <section data-stop="1" data-sign="Tata" data-short="Tata">
+      <p class="yrs">2014–2015</p><h2>Developer</h2><p class="org">Tata Consultancy Services</p>
+      <p>Developed and supported enterprise content management systems.</p>
+    </section>
+    <section data-stop="0" data-sign="Penn State" data-short="Penn State">
+      <p class="yrs">2010–2014</p><h2>BS, Security and Risk Analysis</h2><p class="org">Penn State</p>
+      <p>Where the road starts.</p>
+    </section>
+    <section data-stop="6" data-sign="IronPath" data-short="IronPath">
+      <p class="yrs">Side project</p><h2>A strength log I built for iPhone and Apple Watch</h2><p class="org">IronPath</p>
+      <p>An AI coach, and a connector so you can plan workouts from Claude or ChatGPT.</p>
+      <p>React Native, Next.js, TypeScript and Supabase.</p>
+      <p class="links"><a href="https://apps.apple.com/app/id6761734130">App Store</a> <a href="https://getironpath.com">getironpath.com</a></p>
+    </section>
+  </div>
+</main>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
