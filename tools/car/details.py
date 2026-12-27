@@ -35,10 +35,13 @@ def single(a,sg):           # the parts added since index a exist on one side on
         mt,v,n,t=parts[i]
         if sg<0: v=v*[1,1,-1];n=n*[1,1,-1];t=t[:,::-1]
         parts[i]=(mt+100,v,n,t)
-def lathe(mat,prof,O,axis,k=40):  # profile (along axis, radius)
+def lathe(mat,prof,O,axis,k=40):  # profile (along axis, radius): run it outwards from the middle to show the side facing along the axis
     axis=np.array(axis,float); u=np.cross(axis,[.3,.9,.1]);u/=np.linalg.norm(u);w=np.cross(axis,u); th=np.linspace(0,2*np.pi,k,endpoint=False); pr=np.array(prof,float)
     v=np.array(O)+pr[:,None,:1]*axis+pr[:,None,1:]*(np.cos(th)[None,:,None]*u+np.sin(th)[None,:,None]*w); m_=len(pr); i=np.arange(m_-1)[:,None]*k+np.arange(k); j=np.arange(m_-1)[:,None]*k+(np.arange(k)+1)%k
     t=np.vstack([np.stack([i,j,i+k],2).reshape(-1,3),np.stack([j,j+k,i+k],2).reshape(-1,3)]); facet(mat,v.reshape(-1,3),t[:,::-1],35)
+def raised(mat,tr,o):   # a panel standing proud of the body, with its edges closed
+    parts.append((mat,V+N0*o,N0,tr)); b=boundary(tr); b=b[(V[b][:,:,2]>1e-4).any(1)]; A=V[b]; Dn=N0[b.ravel()].reshape(-1,2,3)*o
+    q=np.stack([A[:,0]+Dn[:,0],A[:,1]+Dn[:,1],A[:,1],A[:,0]],1).reshape(-1,3); i=np.arange(len(b))[:,None]*4; facet(mat,q,np.vstack([i+[0,2,1],i+[0,3,2]]),50)
 def seg(P,Q,w):
     P,Q=np.array(P,float),np.array(Q,float); d=(Q-P)/np.linalg.norm(Q-P); n=np.array([-d[1],d[0]])*w/2; return [P+n,Q+n,Q-n,P-n]
 # ---------- glass
@@ -48,54 +51,25 @@ def sync():
     V=m.v; N0=nrm(V)
 recut('side',US,dlo,-.011,'sg')                       # trim ring stays in 'side'
 bp=np.array([(2.405,.9),(2.415,1.0),(2.418,1.42),(2.590,1.42),(2.585,1.0),(2.55,.9)]); rec(US,bp,'sg','bp',0)
-rec(US,np.array([(3.150,.9),(3.182,1.42),(3.206,1.42),(3.174,.9)]),'sg','cq',0); rec(US,np.array([(1.60,.9),(1.60,1.3),(1.616,1.3),(1.616,.9)]),'sg','aq',0)
-wsP=smooth(ws,400,True,.012); recut('ws',UZ,wsP,-.030,'wg'); rgP=smooth(rg,400,True,.012); recut('rg',UZ,rgP,-.032,'rgg')
+rec(US,np.array([(3.118,.9),(3.190,1.42),(3.214,1.42),(3.142,.9)]),'sg','cq',0); rec(US,np.array([(1.60,.9),(1.60,1.3),(1.616,1.3),(1.616,.9)]),'sg','aq',0)
+wsP=smooth(ws,400,True,.012); recut('ws',UZ,wsP,-.030,'wg'); rgP=np.array([(0,1.252),(.38,1.250),(.445,1.238),(.475,1.205),(.52,1.12),(.555,1.062),(.545,1.048),(.5,1.045),(0,1.045)]); rgP=smooth(np.vstack([rgP,rgP[::-1][1:-1]*[-1,1]]),400,True,.012); recut('rg',UZ,rgP,0,'rgg')
 def band(name,y0,new):   # everything above a height
     q=M(m.v,patch[name]); v2,I,O,_=split(q,y0-m.v[:,1]); m.v=v2; patch[new]=I; patch[name]=O
 band('gr',.611,'gm'); band('gr',.6005,'red'); band('gr',.5955,'chr')
-fi=F2('fogin')[:-1]; recut('fog',UF,smooth(fi,200,True,.004),0,'pocket')
+recut('lg',UF,lo,-.0065,'lgi')
+stR=[(1.0,.46),(.983,.431),(.958,.396),(.925,.353),(.898,.324),(.917,.306),(.975,.284),(1.06,.268),(1.135,.255)]; stL=[(1.13,.286),(1.082,.287),(1.001,.300),(.966,.326),(.985,.356),(1.013,.398),(1.023,.431),(1.035,.46)]
+recut('pocket',UF,np.array([(1.2,.46),(1.2,.286)]+stL),0,'pane'); recut('pocket',UF,np.array([(1.0,.46)]+stR[1:]+[(1.2,.25),(1.2,.46)]),0,'strut')
 recut('df',UR,smooth(dhp,200,True,.006),0,'dh'); recut('sun',lambda v:v[:,[0,2]],sun,-.005,'sg2')
 recut('hl',UF,np.array([(1.17,.6),(1.21,.68),(1.225,.76),(1.5,.80),(1.5,.6)]),0,'amb')
 sync()
 for k in('bp','cq','aq','sg2'): add(BLACK,V,patch[k],N0)
 b=patch['side']; parts.append((ALU,V+N0*.0025,N0,b)); walls_=boundary(b); A=V[walls_]; D=N0[walls_]*.0025; q=np.stack([A[:,0]+D[:,0],A[:,1]+D[:,1],A[:,1]-D[:,1],A[:,0]-D[:,0]],1).reshape(-1,3); i=np.arange(len(walls_))[:,None]*4; facet(ALU,q,np.vstack([i+[0,2,1],i+[0,3,2]]),50)
 walls(DARK,patch['sun'],.008); inset(DARK,patch['sun'],.008)
-add(GLASS,sink(V,0) if 0 else V-N0*.003,patch['sg'],N0); add(BLACK,V,patch['ws'],N0); add(GLASS,V,patch['wg'],N0); add(BLACK,V,patch['rg'],N0); add(GLASS,V,patch['rgg'],N0)
-# cabin lining, seen through the glass
-lin=m.t[(V[m.t].mean(1)[:,1]>.55)]; u,i=np.unique(lin,return_inverse=True); parts.append((DARK,V[u]-N0[u]*.02,-N0[u],i.reshape(lin.shape)[:,::-1]))
-# ---------- grilles: real honeycomb bars in front of a dark well
-def comb(poly,cw,ch,d0,d1,w,lo=-.06,hi=.6):
-    from shapely.geometry import Polygon,LineString; from shapely.ops import unary_union
-    pg=Polygon(poly).buffer(0); L=[]; S_=set()
-    dx,dy=cw,ch*.75
-    for r in range(-2,40):
-        for c in range(-2,40):
-            cx=c*dx+(r%2)*dx/2; cy=.2+r*dy
-            if cx>.62 or cy>.75: continue
-            H_=[(cx+dx/2*a,cy+ch/2*b) for a,b in((0,1),(1,.5),(1,-.5),(0,-1),(-1,-.5),(-1,.5))]
-            for a in range(6):
-                k=tuple(sorted([(round(H_[a][0],4),round(H_[a][1],4)),(round(H_[(a+1)%6][0],4),round(H_[(a+1)%6][1],4))])); S_.add(k)
-    bars=unary_union([LineString(k).buffer(w/2,cap_style=1,quad_segs=2) for k in S_ if LineString(k).intersects(pg)]).intersection(pg)
-    import mapbox_earcut as ec
-    for g in (bars.geoms if hasattr(bars,'geoms') else [bars]):
-        rs=[np.array(g.exterior.coords)[:-1]]+[np.array(q.coords)[:-1] for q in g.interiors]; A=np.vstack(rs); en=np.cumsum([len(q) for q in rs]); tr=ec.triangulate_float64(A,en.astype('u4')).reshape(-1,3).astype(int)
-        p=project(np.stack([np.zeros(len(A)),A[:,1],A[:,0]],1),0,lo,hi); n=nrm(p); a=p-n*d0; b=p-n*d1; v=np.vstack([a,b]); k=len(A)
-        t=[orient(v,np.vstack([n,n]),tr)]; st=0
-        for e in en: i=np.arange(st,e); j=np.r_[i[1:],st]; t+=[np.stack([i,j,i+k],1),np.stack([j,j+k,i+k],1)]; st=e
-        facet(MESH,v,np.vstack(t),30)
-gp=np.vstack([[[0,.614]],[[0,.665]],[[.2,.667]],[[.36,.668]],[[.44,.668]],[[.42,.614]]]); comb(gp,.047,.030,.010,.024,.0042)
-lp=[(0,.264),(0,.403),(.3,.404),(.45,.406),(.590,.410),(.515,.325),(.46,.27),(.40,.258),(.2,.262)]; comb(lp,.056,.040,.014,.03,.005)
-comb([(0,.290),(0,.352),(.36,.340),(.40,.325),(.36,.285)],.042,.030,.004,.014,.0045,4.45,3.6)
-for k,d in(('dh',.022),('gm',.045),('lg',.05)): walls(DARK,patch[k],d); inset(DARK,patch[k],d)
-walls(BLACK,patch['gr'],.004); add(BLACK,V,patch['gr'],N0); u=patch['red']; parts.append((RED,V+N0*.002,N0,u)); parts.append((CHROME,V+N0*.0025,N0,patch['chr'])); 
-# ---------- front bumper blades
-add(SATIN,V-N0*.010,patch['fog'],N0); b_=np.vstack([patch['fog'],patch['pocket']]); walls(PAINT,b_,.012); walls(SATIN,patch['pocket'],.05); inset(DARK,patch['pocket'],.05)
-c0=C['fogin'].mean(0); fq=project(np.array([[0,.352,.735]]),0,-.05,.7)[0]
-row=lambda y,a,b:project(np.stack([np.zeros(12),np.full(12,y),np.linspace(a,b,12)],1),0,-.05,.8)
-for y in(.398,.296): strip(CHROME,sink(row(y,.712,.782),.036),.030,0); strip(LENS,sink(row(y,.708,.786),.022),.038,0)
-for y in(.372,.329): strip(SATIN,sink(row(y,.675,.79),.006),.009,0,thick=.028)
-for k,o in(('lip',.007),('df',.006),('sill',.014)):
-    parts.append((SATIN,V+N0*o,N0,patch[k])); b=boundary(patch[k]); b=b[(V[b][:,:,2]>1e-4).any(1)]; A=V[b]; Dn=N0[b.ravel()].reshape(-1,2,3)*o; q=np.stack([A[:,0]+Dn[:,0],A[:,1]+Dn[:,1],A[:,1],A[:,0]],1).reshape(-1,3); i=np.arange(len(b))[:,None]*4; facet(SATIN,q,np.vstack([i+[0,2,1],i+[0,3,2]]),50)
+add(GLASS,V-N0*.003,patch['sg'],N0);  add(GLASS,V,patch['wg'],N0); add(BLACK,V,patch['rg'],N0); add(GLASS,V,patch['rgg'],N0)
+for k in('sg','wg','rgg'): walls(BLACK,patch[k],.022)   # from the glass in to the lining
+# cabin lining, seen through the glass: behind every panel, pillar and shut line
+lin=np.vstack([m.t]+[q for k,q in patch.items() if k not in('sg','wg','rgg','hl','amb','tl','gr','gm','red','chr','lgi','cowl')]); lin=lin[V[lin].mean(1)[:,1]>.55]; u,i=np.unique(lin,return_inverse=True); parts.append((DARK,V[u]-N0[u]*.02,-N0[u],i.reshape(lin.shape)[:,::-1]))
+exec(open('face.py').read())
 # ---------- head lamps
 add(LENS,V,np.vstack([patch['hl'],patch['amb']]),N0); h=np.vstack([patch['hl'],patch['amb']]); walls(BLACK,h,.06); inset(BLACK,h,.06)
 add(AMBER,V-N0*.012,patch['amb'],N0)
@@ -111,11 +85,11 @@ def onz(P):   # headlamp points given by (u,y)
 A1=[(1.255,.722),(1.21,.690),(1.17,.658),(1.13,.642),(1.03,.634),(.93,.630),(.82,.627)]; A2=[(.885,.690),(.862,.672),(.835,.645),(.80,.622),(.70,.614),(.60,.607),(.53,.604)]
 led(onz(A1),.014,.0042); led(onz(A2),.014,.0042)
 led(onz([(1.262,.728),(1.19,.738),(1.11,.733),(1.03,.722)]),.016,.0028); led(onz([(.885,.692),(.80,.692),(.72,.683)]),.016,.0028)
-led(onz([(1.256,.700),(1.215,.670),(1.17,.640),(1.13,.627),(1.03,.619),(.92,.615),(.82,.612),(.77,.606)]),.010,.0044,RED)
+led(onz(np.array(A1)+[-.004,.0105]),.012,.0034,RED); led(onz(np.array(A2)+[-.002,.0105]),.012,.0034,RED)
 for (u0,u1,y,h_) in((.93,1.075,.682,.046),(.665,.79,.655,.040)):
     for j in range(2):
         a_=u0+(u1-u0)*(j*.5+.04); b__=u0+(u1-u0)*(j*.5+.46); q=onz([(a_,y),(b__,y+.006)]); c_=q[len(q)//2]; nn_=np.array([-.93,.10,.36]) ; nn_/=np.linalg.norm(nn_); X=np.cross([0,1,0],nn_); X/=np.linalg.norm(X); Y=np.cross(nn_,X); w_=(b__-a_)*.42; O=c_-nrm(c_[None])[0]*.046
-        sq=np.array([(-1,-1),(1,-1),(1,1),(-1,1)])*[w_,h_/2]; prism(BLACK,sq*1.12,O-nn_*.03,X,Y,.028); prism(CHROME,sq,O-nn_*.02,X,Y,.022); lathe(LENS,[(0,.0165),(.006,.0155),(.012,.011),(.015,.004),(.0155,.0)],O+nn_*.003,nn_,20); lathe(BLACK,[(.002,.021),(.005,.0205),(.005,.0165)],O,nn_,20)
+        sq=np.array([(-1,-1),(1,-1),(1,1),(-1,1)])*[w_,h_/2]; prism(BLACK,sq*1.12,O-nn_*.03,X,Y,.028); prism(CHROME,sq,O-nn_*.02,X,Y,.022); lathe(LENS,[(.0155,.0),(.015,.004),(.012,.011),(.006,.0155),(0,.0165)],O+nn_*.003,nn_,20); lathe(BLACK,[(.005,.0165),(.005,.0205),(.002,.021)],O,nn_,20)
         prism(LEDW,np.array([(-1,-1),(1,-1),(1,1),(-1,1)])*[w_*.8,.0035]+[0,h_*.36],O+nn_*.003,X,Y,.001)
 # ---------- tail lamps
 def onr(P,n=44):
@@ -127,31 +101,22 @@ add(TAIL,V,patch['tl'],N0); walls(BLACK,patch['tl'],.045); inset(DARK,patch['tl'
 # lens split where the hatch opens, light guides behind: nested lines that turn down at both ends
 def ribbon(mat,up,lo,d,n=30):   # a band between two lines on the lamp
     p=np.vstack([sink(onr(up,n),d),sink(onr(lo,n),d)]); nn_=nrm(p); i=np.arange(n-1); parts.append((mat,p,nn_,orient(p,nn_,np.vstack([np.stack([i,i+1,i+n],1),np.stack([i+1,i+n+1,i+n],1)]))))
-for L_,r_ in(([(.775,.931),(1.050,.931),(1.098,.880),(1.112,.852)],.0042),([(.775,.904),(1.015,.904),(1.058,.852)],.0034),([(.775,.876),(.98,.876),(1.003,.852)],.0026),
+for L_,r_ in(([(.775,.931),(1.020,.931),(1.075,.880),(1.092,.852)],.0042),([(.775,.904),(.995,.904),(1.040,.852)],.0034),([(.775,.876),(.965,.876),(.988,.852)],.0026),
              ([(.742,.931),(.60,.921),(.535,.910),(.490,.866)],.0042),([(.742,.904),(.60,.896),(.555,.888),(.528,.862)],.0034),([(.742,.876),(.62,.870),(.585,.860)],.0026)):
     tube(LEDR,sink(onr(L_,50),.012),r_,6)
-ribbon(PLATE,[(.772,.834),(1.13,.830)],[(.772,.808),(1.15,.805)],-.0006); ribbon(PLATE,[(.744,.833),(.575,.832)],[(.744,.806),(.575,.826)],-.0006)
-for y0,y1 in((.915,.893),(.880,.848)): e_=lambda y:1.232-.108*(y-.800)/.145; ribbon(REFL,[(e_(y0)-.050,y0),(e_(y0)-.012,y0)],[(e_(y1)-.055,y1),(e_(y1)-.012,y1)],.004,8)
+ribbon(PLATE,[(.772,.834),(1.125,.830)],[(.772,.808),(1.145,.805)],-.0024); ribbon(PLATE,[(.744,.833),(.575,.832)],[(.744,.806),(.575,.826)],-.0024)
+for y0,y1 in((.915,.893),(.880,.848)): e_=lambda y:1.250-.182*(y-.793)/.150; ribbon(REFL,[(e_(y0)-.050,y0),(e_(y0)-.012,y0)],[(e_(y1)-.055,y1),(e_(y1)-.012,y1)],.004,8)
 g_=onr([(.757,.962),(.7575,.885),(.758,.792)],40); strip(DARK,g_,.0045,.0006,thick=.002)
-parts.append((REFL,V-N0*.002,N0,patch['rf']))
+parts.append((REFL,V-N0*.002,N0,patch['rf'])); walls(DARK,patch['rf'],.004)
 # ---------- badges
-def vw(O,nn,R,h=.006):
-    nn=np.array(nn,float);nn/=np.linalg.norm(nn); X=np.array([0,0,1.]); X=X-nn*(X@nn); X/=np.linalg.norm(X); Y=np.cross(nn,X); 
-    if Y[1]<0: Y=-Y
-    X=np.cross(Y,nn); X=X if X[2]>0 else -X
-    flip=np.cross(X,Y)@nn<0
-    def pr(mt,p,o,hh): 
-        if flip: prism(mt,p,O+nn*(o+hh),X,Y,-hh)   # keeps the winding right on this side
-        else: prism(mt,p,O+nn*o,X,Y,hh)
-    th=np.linspace(-np.pi/2,np.pi/2,33); arc=lambda r:np.stack([np.cos(th)*r,np.sin(th)*r],1)
-    pr(BLACK,arc(R*.97),-.012,.012); pr(CHROME,np.vstack([arc(R),arc(R*.885)[::-1]]),-.008,.008+h)
-    w=R*.135; k=R*.93
-    def st(a,b,t0=None): return np.array(seg(np.array(a)*R,np.array(b)*R,w))
-    # half of the V and W; the mirror gives the rest
-    pr(CHROME,[(0,.07*R),(0,.27*R),(.335*R,.875*R),(.49*R,.80*R),(.085*R,.07*R)],-.004,.004+h)
-    pr(CHROME,[(0,-.05*R),(0,-.22*R),(.03*R,-.05*R)],-.004,.004+h) if 0 else None
-    pr(CHROME,[(0,-.05*R),(.105*R,-.05*R),(.355*R,-.62*R),(.72*R,.50*R),(.835*R,.35*R),(.415*R,-.845*R),(.30*R,-.885*R),(.045*R,-.255*R),(0,-.255*R)],-.004,.004+h)
-P0=project(np.array([[0,.638,0]]),0,-.06,.4)[0]; vw(P0+[-.004,0,0],[-1,.10,0],.068)
+def vw(O,nn,R,h=.005):   # roundel: a deep black housing, a chrome ring and the letters standing on a dark disc
+    nn=np.array(nn,float); nn/=np.linalg.norm(nn); X=np.array([0,0,1.]); Y=np.cross(nn,X); Y*=np.sign(Y[1]); sg=np.sign(np.cross(X,Y)@nn); O=np.array(O,float)
+    lathe(BLACK,[(-.045,1.13*R),(-.004,1.13*R),(0,1.11*R),(0,1.02*R),(-.003,1.0*R)][::-1],O,nn,72); lathe(BLACK,[(-.002,R),(-.0005,0)][::-1],O,nn,48)
+    lathe(CHROME,[(-.003,R),(h-.001,R),(h+.0005,.975*R),(h+.0008,.89*R),(h,.80*R),(h-.001,.785*R),(-.003,.785*R)][::-1],O,nn,72)
+    for hf in([(0,.33),(.225,.80),(.47,.80),(.10,.055),(0,.055)],[(0,.01),(.10,.01),(.23,-.29),(.655,.60),(.80,.27),(.285,-.79),(.20,-.80),(0,-.255)]):
+        for p,o,hh in((Polygon(np.array(hf)*R),-.003,h+.0025),(Polygon(np.array(hf)*R).buffer(-.0009,join_style=2),h-.001,.0009)):
+            p=np.array(p.exterior.coords)[:-1]; p[:,0]=np.where(p[:,0]<.001,0,p[:,0]); prism(CHROME,p,O+nn*(o if sg>0 else o+hh),X,Y,hh if sg>0 else -hh)
+vw([.047,.631,0],[-1,.42,0],.067)
 P1=np.array([4.182,.864,0]); vw(P1,[1,.12,0],.056,.005)
 def glyph(ch):
     G=dict(G=[(1,.64),(1,.98),(.84,.98),(.80,.90),(.62,1),(.36,1),(.10,.86),(0,.62),(0,.36),(.12,.12),(.38,0),(.60,0),(.78,.08),(.84,0),(1,0),(1,.50),(.55,.50),(.55,.34),(.70,.34),(.70,.24),(.58,.18),(.44,.18),(.32,.30),(.30,.50),(.34,.72),(.46,.82),(.60,.82),(.74,.74),(.80,.64)],
@@ -174,7 +139,7 @@ for sg in(1,-1):   # fender badge: a chrome blade pointing forwards, red at the 
     else: gti(CHROME,O+Nn*.0036+X*.050-Y*.0165,-X,Y,.0115,d=.0005*-sgn)
     single(a0,sg)
 # fuel flap, right side
-a0=len(parts); P=smooth(np.array([(3.42,.835),(3.405,.90),(3.425,.945),(3.53,.955),(3.64,.95),(3.66,.93),(3.645,.86),(3.615,.83),(3.52,.823)]),90,True,.012); P=np.vstack([P,P[:2]]); q=project(np.c_[P,np.zeros(len(P))],2,.95,.4); strip(DARK,q,.0042,.0005,thick=.001); single(a0,1)
+a0=len(parts); P=smooth(np.array([(3.704,.935),(3.683,.955),(3.627,.957),(3.521,.949),(3.492,.925),(3.464,.883),(3.449,.848),(3.470,.821),(3.562,.822),(3.645,.830),(3.680,.866)]),90,True,.012); P=np.vstack([P,P[:2]]); q=project(np.c_[P,np.zeros(len(P))],2,.95,.4); strip(DARK,q,.0042,.0009,thick=.0015); single(a0,1)
 # ---------- mirrors, handles, spoiler, aerial
 def mir(p):   # teardrop: tallest near the car, a point low at the outer end, flatter underneath
     s,y,z=p.T; t=np.clip((z-.822)/.178,0,1.05); q=np.clip(1-t**2.2,0,1)**.62; k=np.clip(1-t**2.6,0,1)**.55
@@ -202,20 +167,24 @@ def ribm(mat,z,y,h,off):   # a band round the front of the mirror
 z_=np.linspace(.888,.992,26); e_=(z_-.888)/.104; ribm(PLATE,z_,.957+.013*e_,.0075*np.clip(e_*5,.25,1),.0024)   # turn signal
 z_=np.linspace(.832,.992,34); e_=(z_-.888)/.104; ribm(DARK,z_,.947+.013*e_,np.full(34,.0014),.0008)   # joint above the lower cover
 handle(2.255,.846); handle(3.175,.874)
-def spo(p):
-    s,y,z=p.T; e=(z/.60)**2; top=B.roof(np.clip(s,0,3.99))-np.maximum(s-3.99,0)*.2+.003-.05*np.abs(z/.6)**2.6*1.0; a=np.maximum(y-top,(top-.050-.05*np.clip(3.97-s,0,1))-y); b=B.smax(a,s-(4.0-.135*e),.012); b=B.smax(b,(z-.515+.95*(y-1.29)+.25*np.clip(s-3.8,0,1))*.72,.03); return np.maximum(b,3.80+.0*z-s)
-blob(PAINT,spo,(3.78,1.2,0),(4.03,1.42,.63),.009 if FINE else .012)
-z_=np.linspace(0,.205,16); p_=np.stack([0*z_+3.99,B.roof(np.full(16,3.99))-.05*(z_/.6)**2.6-.030,z_],1); a=np.full(16,3.95);b=np.full(16,4.06)   # high brake light
+def spo(p):   # full width: carries the roof back to a thin edge, then folds under and forwards to the glass
+    s,y,z=p.T; e=np.abs(z)/.6; top=B.roof(np.clip(s,0,4.0))-B.co[5]*e**2.4+.0015; edge=3.962-.20*e**2.6; k=1.8-1.0*np.clip(z/.5,0,1)**2
+    a=B.smax(y-top,(s-edge)*.95,.008); a=B.smax(a,((top-.013-(edge-s)*k)-y)/np.sqrt(1+k*k),.006); a=B.smax(a,(z-(B.cw(y)+B.cpl(s))-.0015)*.93,.03); return np.maximum(a,(3.672+.77*(1.381-y)-s)*.79)
+class _U:   # everything behind the edge is gloss black
+    m=BLACK
+    def __call__(s,c): q=c+[0,.016,0]; return (spo(c+[.02,0,0])>.004)&(spo(q)<.0)
+blob(PAINT,spo,(3.64,1.2,0),(4.03,1.42,.66),.008 if FINE else .012,_U())
+z_=np.linspace(0,.205,16); p_=np.stack([0*z_+3.99,B.roof(np.full(16,3.99))-.05*(z_/.6)**2.4-.034,z_],1); a=np.full(16,3.95);b=np.full(16,4.06)   # high brake light
 for _ in range(24): p_[:,0]=(a+b)/2; k=spo(p_)>0; b=np.where(k,p_[:,0],b); a=np.where(k,a,p_[:,0])
-p_[:,0]+=.0012; h_=np.array([0,.0055,0]); v=np.vstack([p_-h_,p_+h_]); i=np.arange(15); parts.append((REFL,v,np.tile([1.,0,0],(32,1)),orient(v,np.tile([1.,0,0],(32,1)),np.vstack([np.stack([i,i+1,i+16],1),np.stack([i+1,i+17,i+16],1)]))))
+p_[:,0]+=.0020; h_=np.array([.0038,.007,0]); v=np.vstack([p_-h_,p_+h_]); i=np.arange(15); parts.append((REFL,v,np.tile([1.,0,0],(32,1)),orient(v,np.tile([1.,0,0],(32,1)),np.vstack([np.stack([i,i+1,i+16],1),np.stack([i+1,i+17,i+16],1)]))))
 def fin(p):
-    s,y,z=p.T; r=B.roof(s); u=np.clip((s-3.40)/.155,0,1.2); hh=.010+.060*u**1.7; return B.smax(B.smax(np.abs(z)-.028*(1-.75*np.clip((y-r)/.07,0,1))*np.clip(.35+u,0,1),(y-r)-hh,.008),np.maximum(3.39-s,(s-3.565-.35*(y-r)*.3)),.01)
-blob(PAINT,lambda p:fin(p),(3.36,1.38,0),(3.62,1.51,.05),.006)
+    s,y,z=p.T; r=B.roof(s); u=np.clip((s-3.485)/.125,0,1.2); hh=.012+.062*u**2.2; return B.smax(B.smax(np.abs(z)-.028*(1-.75*np.clip((y-r)/.07,0,1))*np.clip(.35+u,0,1),(y-r)-hh,.008),np.maximum(3.475-s,(s-3.612-.10*(y-r))),.01)
+blob(PAINT,lambda p:fin(p),(3.44,1.38,0),(3.66,1.52,.05),.006)
 # drip channel along the roof edge
 rp=np.stack([np.linspace(2.0,3.78,60),np.zeros(60),np.linspace(.555,.545,60)],1); rp=project(rp,1,1.6,1.1); strip(BLACK,rp,.008,-.0005,thick=.001)
 # exhaust, wells, wipers
-lathe(CHROME,[(-.16,.050),(-.012,.0555),(-.003,.0570),(.001,.0555),(.001,.0505),(-.006,.0480)],[4.195,.283,.531],[1,-.02,0],56); lathe(DARK,[(-.006,.0480),(-.12,.0465),(-.12,.0)],[4.195,.283,.531],[1,-.02,0],40)
-e=boundary(m.t); A=V[e]
+lathe(CHROME,[(-.006,.0480),(.001,.0505),(.001,.0555),(-.003,.0570),(-.012,.0555),(-.16,.050)],[4.195,.277,.540],[1,-.02,0],56); lathe(DARK,[(-.12,.0),(-.12,.0465),(-.006,.0480)],[4.195,.277,.540],[1,-.02,0],40)
+e=boundary(np.vstack([m.t,*patch.values()])); A=V[e]   # every panel that meets the wheel openings
 for cx,cy,r in((.872,.312,.357),(3.497,.312,.355)):   # the opening's own edge, carried inwards
     k=(np.abs(np.hypot(A[:,:,0]-cx,A[:,:,1]-cy)-r)<.002).all(1)&(A[:,:,2]>.3).all(1); a=A[k]
     for mat,z0,z1 in((PAINT,0,.028),(DARK,.028,None)):
@@ -226,9 +195,6 @@ for cx,cy,r in((.872,.312,.357),(3.497,.312,.355)):   # the opening's own edge, 
     v=np.vstack([[cx,cy,.52],np.c_[cx+r*np.cos(ang),np.maximum(cy+r*np.sin(ang),.17),0*ang+.52]]); i=np.arange(240); n=np.tile([0,0,1.],(len(v),1)); parts.append((DARK,v,n,orient(v,n,np.stack([0*i,1+i,1+(i+1)%240],1))))
 def rod(mat,P,r,k=8,flat=1.): tube(mat,P,r,k,flat)
 a0=len(parts)
-for (z0,z1,y0,y1) in((-.62,.02,.985,.998),(.08,.60,.985,.99)):
-    Z=np.linspace(z0,z1,24); q=project(np.stack([0*Z,np.linspace(y0,y1,24),np.abs(Z)],1),0,.8,2.0); q[:,2]=Z; nn_=nrm(np.c_[q[:,:2],np.abs(q[:,2])]); nn_[:,2]*=np.sign(Z); q=q+nn_*.012; b=np.array([0,.010,0]); v=np.vstack([q-b,q+b,q-nn_*.010]); k=24; i=np.arange(k-1); t=np.vstack([np.vstack([np.stack([i+a*k,i+1+a*k,i+c*k],1),np.stack([i+1+a*k,i+1+c*k,i+c*k],1)]) for a,c in((0,1),(1,2),(2,0))]); facet(RUBBER,v,t,20)
-single(a0,1); a0=len(parts)
 Z=np.linspace(-.02,.30,20); q=np.stack([0*Z,1.055-.02*(Z/.3),np.abs(Z)],1); q=project(q,0,4.4,3.7); q[:,2]=Z; q[:,0]+=.014; b=np.array([0,.009,0]); v=np.vstack([q-b,q+b,q-[.014,0,0]]); k=20; i=np.arange(k-1); t=np.vstack([np.vstack([np.stack([i+a*k,i+1+a*k,i+c*k],1),np.stack([i+1+a*k,i+1+c*k,i+c*k],1)]) for a,c in((0,1),(1,2),(2,0))]); facet(RUBBER,v,t[:,::-1],20); single(a0,1)
 # ---------- cabin
 def rb(c,h,r):
@@ -250,4 +216,4 @@ a0=len(parts); th=np.linspace(0,2*np.pi,49); a_=.42; O=np.array([1.80,.90,.37]);
 ring=O+.182*np.cos(th)[:,None]*np.array([0,0,1.])+.182*np.sin(th)[:,None]*np.array([a_,1.,0])/np.hypot(a_,1); tube(RUBBER,ring,.015,8); 
 Yw=np.array([a_,1,0])/np.hypot(a_,1); prism(RUBBER,[(-.17,-.012),(-.05,-.05),(-.02,-.17),(.02,-.17),(.05,-.05),(.17,-.012),(.17,.02),(.05,.05),(-.05,.05),(-.17,.02)],O,[0,0,-1.],Yw,.02); single(a0,-1)
 F=rb((1.98,1.262,0),(.012,.034,.125),.012); blob(RUBBER,F,(1.94,1.2,0),(2.02,1.32,.15),.012)
-v=np.array([(1.0,.5,0),(3.95,.5,0),(3.95,.5,.80),(1.0,.5,.80),(3.40,.90,0),(4.05,.90,0),(4.05,.90,.72),(3.40,.90,.72)]); parts.append((DARK,v,np.tile([0,1.,0],(8,1)),orient(v,np.tile([0,1.,0],(8,1)),np.array([(0,1,2),(0,2,3),(4,5,6),(4,6,7)]))))
+v=np.array([(1.0,.5,0),(3.95,.5,0),(3.95,.5,.80),(1.0,.5,.80),(3.40,.90,0),(4.05,.90,0),(3.84,.90,.70),(3.40,.90,.72)]); parts.append((DARK,v,np.tile([0,1.,0],(8,1)),orient(v,np.tile([0,1.,0],(8,1)),np.array([(0,1,2),(0,2,3),(4,5,6),(4,6,7)]))))

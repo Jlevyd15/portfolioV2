@@ -21,12 +21,13 @@ K=dict(
  tail=[(.2,4.12),(.3,4.20),(.40,4.255),(.52,4.262),(.62,4.25),(.67,4.21),(.72,4.19),(.80,4.19),(.88,4.17),(.96,4.13),(1.05,4.07)],
  plan=[(0,.80),(.4,.862),(.86,.892),(1.4,.882),(2.2,.880),(3.0,.890),(3.49,.899),(3.9,.875),(4.26,.80)],
  sect=[(.15,.085),(.22,.035),(.32,.012),(.45,.008),(.60,.012),(.70,.016),(.752,.0),(.80,.012),(.88,.045),(.95,.085),(1.05,.15)],
+ crease=[(.10,.458),(.22,.463),(.31,.488),(.40,.500),(.48,.520),(.64,.585),(.79,.628),(.92,.665),(1.15,.710)],
  roof=[(0,-.6),(.95,.93),(1.15,1.03),(1.4,1.16),(1.65,1.285),(1.83,1.355),(2.1,1.42),(2.45,1.440),(2.9,1.437),(3.4,1.415),(3.7,1.385),(3.99,1.345)],
  back=[(.9,4.14),(1.0,4.09),(1.12,4.03),(1.25,3.965),(1.33,3.93),(1.45,3.90)],
  cw=[(.9,.835),(1.0,.80),(1.1,.755),(1.2,.705),(1.3,.65),(1.38,.60),(1.45,.55)],
  cpl=[(1.0,-.06),(1.5,-.03),(2.0,0),(2.8,.0),(3.4,-.012),(3.9,-.05),(4.2,-.09)],
  co=[(0,.055),(1,.36),(2,3.6),(3,.17),(4,.13),(5,.05),(6,.10),(7,.05)])
-W=dict(hood=.09,bottom=.1,nose=.022,tail=.022,plan=.16,sect=.011,roof=.07,back=.03,cw=.03,cpl=.2)
+W=dict(crease=.05,hood=.09,bottom=.1,nose=.012,tail=.012,plan=.16,sect=.011,roof=.07,back=.06,cw=.03,cpl=.2)
 def setk(k):
     for n,v in k.items():
         if n!='co': globals()[n]=C(*v,w=W.get(n,0))
@@ -35,24 +36,26 @@ setk(K)
 def sdf(s,y,z,bare=False):
     z=np.sqrt(z*z+1e-6)
     r1=np.hypot(s-FX,y-WY); r2=np.hypot(s-RX,y-WY)
-    fl=.013*(G(r1,.375,.045)+G(r2,.375,.05))*(y>WY-.2)
+    fl=.013*(1/(1+np.exp((r1-.408)/.0075))+1/(1+np.exp((r2-.412)/.0075)))*(y>WY-.2)   # a flat lip round each wheel, ending in a crease
     # lower body
     dent=.010*(np.exp(-((s-2.255)/.085)**4-((y-.845)/.030)**2)+np.exp(-((s-3.175)/.085)**4-((y-.873)/.030)**2))
     pl=.020/(1+np.exp((smax((z-.32)*.8+(y-.51)*.45,np.abs(y-.507)-.052,.03))/.014))*(s>4)
     crown=co[0]*(z/.8)**2.4*np.clip(1.6-s,0,1)+.02*(z/.8)**2
-    crease=.008*G(z-(.30+.22*np.clip(s,0,1.2)),0,.03)*np.clip((1.25-s)*3,0,1)*np.clip((s-.12)*6,0,1)
-    top=(y-hood(s)+crown-crease)*.93
+    # the hood: a flat middle that breaks along a crease on each side, from the grille's corner back to the windscreen
+    t=np.clip((s-.98)/.22,0,1); t=t*t*(3-2*t); fold=.030*(z/.8)**2+.19*.007*np.logaddexp(0,(z-crease(s))/.007)
+    top=(y-hood(s)+fold+(crown-fold)*t)*.93
     bot=bottom(s)-y
     side=z-(plan(s)-sect(y)+fl)+dent
     zz=np.clip(z/.88,0,1.2)
     nf=nose(y)+co[1]*zz**co[2]+.05*zz**2-s
-    tf=s-(tail(y)-co[3]*zz**4-.035*zz**2)+pl
+    up=np.clip((y-.90)/.11,0,1); up=up*up*(3-2*up)   # the corner tightens towards the glass, and the bumper's shoulder climbs as it goes round
+    tf=s-(tail(y-.046*np.clip(z/.62,0,1.4)**3*np.clip((.80-y)/.1,0,1))-(co[3]+.34*up)*zz**4-.035*zz**2)+pl
     a=smax(top,side,.05); a=smax(a,bot,.05); a=smax(a,nf*.85,.055); a=smax(a,tf,.035)
     # cabin
     top2=(y-roof(s)+co[5]*(np.abs(z)/.6)**2.4)*.9
     ws=np.clip(1.9-s,0,1); top2=top2+co[4]*ws*(z/.7)**2.5
     side2=(z-(cw(y)+cpl(s)))*.93
-    bk=(s-(back(y)-co[6]*(z/.6)**3))*.93
+    bk=(s-(back(y)-co[6]*(z/.6)**4))*.93
     b=smax(top2,side2,.06); b=smax(b,bk,.03); b=np.maximum(b,.8-y)
     f=smin(a,b,.022)
     if bare: return f

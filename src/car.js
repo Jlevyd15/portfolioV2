@@ -116,7 +116,8 @@ function plates() {   // black and gold like the real car's, with a made-up numb
       E+=.35;
     #endif
     gl_FragColor=vec4(squeeze(texture2D(t,u).rgb*E*1.3),1.); }`, { uniforms: { t: { value: t } } });
-  const g = new THREE.Group(), rear = new THREE.Mesh(new THREE.BoxGeometry(.008, .152, .305), m), front = new THREE.Mesh(new THREE.BoxGeometry(.012, .160, .318), m); rear.position.set(NOSE - 4.243, .508, 0); front.position.set(NOSE + .012, .432, 0); g.add(rear, front); return g;
+  const edge = new THREE.MeshBasicMaterial({ color: 0x050505 }), sides = [m, m, edge, edge, edge, edge];   // lettering on the faces only
+  const g = new THREE.Group(), rear = new THREE.Mesh(new THREE.BoxGeometry(.008, .152, .305), sides), front = new THREE.Mesh(new THREE.BoxGeometry(.012, .160, .318), sides); rear.position.set(NOSE - 4.243, .508, 0); front.position.set(NOSE + .012, .432, 0); g.add(rear, front); return g;
 }
 
 // the star and halo a bright lamp makes in a lens
@@ -136,7 +137,8 @@ export async function buildCar() {
   const car = new THREE.Group(), body = new THREE.Group(), wheels = [], steer = [], meshes = []; car.add(body);
   const mesh = (id, both) => { const m = new THREE.Mesh(geometry(parts.get(id), both), material(id)); m.frustumCulled = false; if ([GLASS, LENS, TAIL].includes(id)) m.renderOrder = 4; return m; };
   for (const id of parts.keys()) if (id < 200) body.add(mesh(id, id < 100));
-  const extra = flares(); body.add(plates(), extra); const floor = new THREE.Mesh(new THREE.BoxGeometry(3.9, .05, 1.35), new THREE.MeshBasicMaterial({ color: 0x000000 })); floor.position.set(0, .2, 0); body.add(floor);
+  const extra = flares(); body.add(plates(), extra); const floor = new THREE.Mesh(new THREE.BoxGeometry(3.5, .05, 1.35), new THREE.MeshBasicMaterial({ color: 0x000000 })); floor.position.set(.17, .21, 0);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(.02, .235, .9), floor.material); back.position.set(NOSE - 3.98, .3425, 0); body.add(floor, back);   // behind the rear honeycomb
 
   const turning = [...parts.keys()].filter((id) => id >= 200 && id < 300).map((id) => mesh(id)), still = [...parts.keys()].filter((id) => id >= 300).map((id) => mesh(id));
   for (const [x, front] of [[AXLE.f, 1], [AXLE.r, 0]]) for (const sd of [1, -1]) {
