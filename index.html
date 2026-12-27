@@ -38,7 +38,8 @@
     <h1>Take my GTI for a lap of my career.</h1>
     <p>I lead an engineering team at Turo, and I still build things. Each stop on the track is part of how I got here.</p>
     <div class="row"><button id="go" class="big" type="button">Start driving</button><button class="txt" type="button" data-list>Read it as a list</button></div>
-    <p class="hint">Arrow keys or WASD to take over, <kbd>Shift</kbd> to boost. Drag to look around the car.</p>
+    <div class="scenes" data-scenes role="group" aria-label="Scene"></div>
+    <p class="hint">Arrow keys or WASD to take over, <kbd>Shift</kbd> to boost, <kbd>K</kbd> for all controls. Drag to look around the car.</p>
   </section>
   <section id="card" hidden aria-live="polite"><div></div><button id="on" class="big" type="button">Drive on</button></section>
   <div id="dash" hidden><b id="mph">0</b> mph<i id="tank" aria-hidden="true"><i></i></i><span>Next stop: <em id="to"></em></span></div>
@@ -46,9 +47,14 @@
     <button type="button" data-key="left" aria-label="Steer left">◀</button><button type="button" data-key="right" aria-label="Steer right">▶</button>
     <button type="button" data-key="brake">Brake</button><button type="button" data-key="gas">Gas</button><button type="button" data-key="boost" class="boost">Boost</button>
   </div>
-  <div id="extras" role="group" aria-label="Car controls">
-    <button type="button" data-do="horn"><kbd>H</kbd>Horn</button><button type="button" data-do="flash"><kbd>F</kbd>Flash lights</button><button type="button" data-do="view"><kbd>C</kbd>Camera</button><button type="button" data-do="lights"><kbd>L</kbd>Light color</button><button type="button" data-do="sound" aria-pressed="false"><kbd>M</kbd>Engine sound</button>
-  </div>
+  <button id="open" type="button" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M2 6h8m6 0h2M2 14h2m6 0h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="13" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="14" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Controls<kbd>K</kbd></button>
+  <section id="menu" aria-label="Controls" hidden>
+    <h2>Scene</h2>
+    <div data-scenes role="group" aria-label="Scene"></div>
+    <h2>Car</h2>
+    <button type="button" data-do="horn">Horn<kbd>H</kbd></button><button type="button" data-do="flash">Flash lights<kbd>F</kbd></button><button type="button" data-do="view">Change camera<kbd>C</kbd></button><button type="button" data-do="lights">Light color<kbd>L</kbd></button><button type="button" data-do="sound" aria-pressed="false">Engine sound<kbd>M</kbd></button>
+    <dl><dt>Drive</dt><dd><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd><dt>Boost</dt><dd><kbd>Shift</kbd></dd></dl>
+  </section>
   <p id="say" role="status"></p>
   <footer>
     <nav id="route" aria-label="Stops"><ol></ol></nav>

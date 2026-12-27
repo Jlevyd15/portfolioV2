@@ -19,14 +19,29 @@ async function start() {
   const route = stops.map((q, i) => { const li = document.createElement('li'), b = document.createElement('button'), name = document.createElement('span'); b.type = 'button'; name.textContent = q.short; b.append(document.createElement('i'), name); b.addEventListener('click', () => { if (car.at !== i) jump(i); }); li.append(b); $('#route ol').append(li); return b; });
   function show() {
     const { mode, at, next } = car; document.body.dataset.mode = mode;
-    $('#intro').hidden = mode !== 'intro'; $('#card').hidden = mode !== 'stop'; $('#dash').hidden = $('#pedals').hidden = mode !== 'drive'; $('[data-do=view]').hidden = mode !== 'drive'; $('#extras').hidden = mode === 'intro';
+    $('#intro').hidden = mode !== 'intro'; $('#card').hidden = mode !== 'stop'; $('#dash').hidden = $('#pedals').hidden = mode !== 'drive'; $('[data-do=view]').hidden = mode !== 'drive';
     if (mode === 'stop') { $('#card div').replaceChildren(...[...stops[at].el.children].map((c) => c.cloneNode(true))); $('#card').scrollTop = 0; $('#on').textContent = at === stops.length - 1 ? 'Another lap' : `Drive to ${stops[at + 1].short}`; }
     $('#to').textContent = stops[next].short;
-    route.forEach((b, i) => { b.classList.toggle('done', mode !== 'intro' && (i < next || i === at)); mode === 'stop' && i === at ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
+    route.forEach((b, i) => { b.classList.toggle('done', mode !== 'intro' && (i < next || i === at)); b.classList.toggle('here', i === next); mode === 'stop' && i === at ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
   }
   const fade = (then) => { $('#fade').classList.add('on'); setTimeout(() => { then(); $('#fade').classList.remove('on'); }, calm ? 0 : 260); };
+
+  // ---------- controls menu and scenes ----------
+  const menu = (on) => { $('#menu').hidden = !on; $('#open').setAttribute('aria-expanded', on); };
+  $('#open').addEventListener('click', () => menu($('#menu').hidden));
+  document.addEventListener('pointerdown', (e) => { if (!$('#menu').hidden && !e.target.closest('#menu, #open')) menu(false); });
+  const marks = () => { $$('[data-scene]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.scene === scene.setting)); $('[data-do=lights]').hidden = scene.setting === 2; };
+  let busy = false;
+  async function dress(i) {
+    if (busy || i === scene.setting) return; busy = true;
+    $('#fade').classList.add('on'); await new Promise((r) => setTimeout(r, calm ? 0 : 260)); await scene.dress(i); scene.cut(); marks(); $('#fade').classList.remove('on'); busy = false;
+  }
+  for (const box of $$('[data-scenes]')) scene.scenes.forEach(({ name }, i) => { const b = document.createElement('button'), k = document.createElement('kbd'); b.type = 'button'; b.dataset.scene = i; k.textContent = i + 1; b.append(name, k); b.addEventListener('click', () => dress(i)); box.append(b); });
+  marks();
+
+  // ---------- setting off ----------
   const jump = (i) => fade(() => { car.park(i); view.yaw = 0; scene.cut(); show(); });
-  const go = () => { view.yaw = 0; if (calm) return jump(car.mode === 'intro' ? 0 : (car.at + 1) % stops.length); car.go(); show(); };   // no motion wanted: cut from stop to stop
+  const go = () => { view.yaw = 0; menu(false); if (calm) return jump(car.mode === 'intro' ? 0 : (car.at + 1) % stops.length); car.go(); show(); };   // no motion wanted: cut from stop to stop
 
   $('#go').addEventListener('click', go); $('#on').addEventListener('click', go); $('#back').addEventListener('click', () => read(false));
   $$('[data-list]').forEach((b) => b.addEventListener('click', () => read(true)));
@@ -40,11 +55,14 @@ async function start() {
     view: () => { if (car.mode === 'drive') say(`Camera: ${scene.view()}`); },
     sound: () => { const on = sound.toggle(); $('[data-do=sound]').setAttribute('aria-pressed', on); say(`Engine sound ${on ? 'on' : 'off'}`); },
   }, shortcuts = { KeyH: 'horn', KeyF: 'flash', KeyC: 'view', KeyL: 'lights', KeyM: 'sound' };
-  $$('[data-do]').forEach((b) => b.addEventListener('click', () => extras[b.dataset.do]()));
+  const act = (name) => { if (!$(`[data-do=${name}]`).hidden) extras[name](); };
+  $$('[data-do]').forEach((b) => b.addEventListener('click', () => act(b.dataset.do)));
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') return read(false);
+    if (e.key === 'Escape') { if (!$('#menu').hidden) { menu(false); $('#open').focus(); } else read(false); return; }
     if (reading() || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (shortcuts[e.code] && !$('#extras').hidden) { if (!e.repeat) extras[shortcuts[e.code]](); return; }
+    if (e.code === 'KeyK') { if (!e.repeat) menu($('#menu').hidden); return; }
+    if (/^(Digit|Numpad)[123]$/.test(e.code)) return dress(+e.code.at(-1) - 1);
+    if (shortcuts[e.code]) { if (!e.repeat) act(shortcuts[e.code]); return; }
     const k = keys[e.code]; if (!k) return;
     e.preventDefault(); if (k === 'gas' && car.mode !== 'drive' && !e.repeat) go(); press(k);
   });
@@ -64,6 +82,6 @@ async function start() {
   const frame = (dt) => { if (car.step(dt)) show(); scene.draw(dt, car, view); sound.drive(car); $('#mph').textContent = Math.round(car.v * 2.237); $('#tank i').style.transform = `scaleX(${car.fuel.toFixed(3)})`; $('#dash').classList.toggle('hot', car.boosting); };
   show(); frame(.001); document.body.classList.add('ready');
   if (import.meta.env.DEV && location.hash === '#still') { window.still = { car, frame, jump, scene }; return; }   // for screenshots
-  let last = performance.now();
-  requestAnimationFrame(function loop(t) { const dt = Math.min(Math.max((t - last) / 1000, .001), .05); scene.pace((t - last) / 1000); last = t; if (!reading()) frame(dt); requestAnimationFrame(loop); });
+  let last = performance.now(), even = .016;   // frame times are evened out, so that a late frame doesn't show as a jump
+  requestAnimationFrame(function loop(t) { const gap = Math.min(Math.max((t - last) / 1000, .001), .05), dt = even += (gap - even) * .3; scene.pace((t - last) / 1000); last = t; if (!reading()) frame(dt); requestAnimationFrame(loop); });
 }
