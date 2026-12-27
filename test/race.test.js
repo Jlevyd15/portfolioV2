@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Race, Laps, clock, LINE } from '../src/race.js';
+import { LEN, bend } from '../src/track.js';
+
+const keys = () => ({ gas: 0, brake: 0, left: 0, right: 0, boost: 0 });
+const lap = (drive, hz = 60) => { const key = keys(), r = new Race(LEN, bend, key); for (let i = 0; i < hz * 200; i++) { drive(r, key); if (r.step(1 / hz) === 'done') return r; } assert.fail('never finished'); };
+const aim = (r, key, lat) => { const e = (lat - r.lat) * .3 - r.across * .08; key.right = Math.min(1, Math.max(0, e)); key.left = Math.min(1, Math.max(0, -e)); };
+// slows for what is coming, and boosts where there is room
+const skilled = (r, key) => {
+  let most = 99; for (let d = 0; d < 120; d += 4) most = Math.min(most, Math.sqrt(10.3 / Math.max(Math.abs(r.bend(r.s + d)), 1e-4) + 20 * d));
+  key.brake = +(r.v > most + 1.5); key.gas = +(r.v < most); key.boost = +(r.v > 15 && r.v < most - (r.boosting ? 1 : 7)); aim(r, key, Math.sign(r.bend(r.s + 25)) * 4.5);
+};
+const flatOut = (r, key) => { key.gas = key.boost = 1; aim(r, key, 0); };
+
+test('the countdown holds the car and the clock', () => {
+  const key = keys(); key.gas = key.boost = 1; const r = new Race(LEN, bend, key); r.step(1); assert.equal(r.v, 0); assert.equal(r.time, 0); assert.equal(r.mode, 'count');
+});
+test('a lap ends on the line, and the car then rolls to a stop on the road', () => {
+  const r = lap(skilled); assert.ok(Math.abs(r.s - LINE) < 1); const t = r.time; for (let i = 0; i < 900; i++) r.step(1 / 60);
+  assert.equal(r.v, 0); assert.equal(r.time, t); assert.ok(Math.abs(r.lat) < 1);
+});
+test('driving well beats holding everything down', () => {
+  const good = lap(skilled), rough = lap(flatOut); assert.equal(good.hits, 0); assert.ok(rough.hits > 0); assert.ok(good.time < rough.time - 1, `${good.time} against ${rough.time}`);
+});
+test('the car needs steering, but a lap with none still finishes', () => { const r = lap((r, key) => { key.gas = 1; }); assert.ok(r.hits > 0); assert.ok(r.time < 90); });
+test('steering harder turns harder', () => {
+  const across = (k) => { const key = keys(), r = new Race(LEN, () => 0, key); r.step(3); Object.assign(r, { v: 25, lat: 0, across: 0 }); key.right = k; for (let i = 0; i < 30; i++) r.step(1 / 60); return r.lat; };
+  assert.ok(across(.3) > .2); assert.ok(across(.6) > across(.3) * 1.5); assert.ok(across(1) > across(.6) * 1.3);
+});
+test('the frame rate does not change a lap', () => {
+  const steady = (r, key) => { key.gas = 1; key.left = .3; }, a = lap(steady, 20).time, b = lap(steady, 60).time, c = lap(steady, 144).time;
+  assert.ok(Math.abs(a - b) < .001 && Math.abs(b - c) < .001);
+});
+test('best laps are kept in order, five at most, and survive a reload', () => {
+  const saved = {}, store = { getItem: (k) => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } }, laps = new Laps(store);
+  assert.deepEqual(laps.add(35), { time: 35, before: null, place: 0 }); assert.equal(laps.add(34).place, 0); for (const t of [36, 37, 38]) laps.add(t);
+  assert.equal(laps.add(50).place, -1); assert.equal(laps.add(34.5).place, 1); assert.deepEqual(new Laps(store).list, [34, 34.5, 35, 36, 37]);
+});
+test('missing or damaged storage is not a problem', () => {
+  const none = new Laps(null); none.add(40); assert.equal(none.best, 40);
+  assert.deepEqual(new Laps({ getItem: () => '{oops' }).list, []); assert.deepEqual(new Laps({ getItem: () => '["x",31,null]' }).list, [31]);
+});
+test('times read as minutes and seconds', () => { assert.equal(clock(35.4129), '0:35.412'); assert.equal(clock(5.09, 1), '0:05.0'); assert.equal(clock(61.5), '1:01.500'); assert.equal(clock(59.999, 1), '0:59.9'); });

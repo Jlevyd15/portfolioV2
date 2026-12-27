@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEN, mod, frame, ribbon, instances, every, points } from './track.js';
+import { LINE } from './race.js';
 import { U, LAMP, PLACE, SQUEEZE, SUN, lit } from './light.js';
 
 export const SCENES = [
@@ -131,6 +132,21 @@ export function buildScenes(scene, stops, quality) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(17.3, .05, .06), bar); b.position.set(0, 1.97, .16); g.add(b); signs.add(g);
   });
 
+  // ---------- the start and finish line, and the edges of the road: only there for a race ----------
+  const line = new THREE.Group(); line.visible = false; scene.add(line);
+  { const c = document.createElement('canvas'); c.width = 2048; c.height = 192; const x = c.getContext('2d');
+    x.fillStyle = '#050608'; x.fillRect(0, 0, 2048, 192); x.fillStyle = '#fff';
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) for (const at of [0, 2048 - 576]) x.fillRect(at + i * 48, j * 48, 48, 48);
+    x.font = '800 128px Overpass, "Helvetica Neue", Arial, sans-serif'; x.textAlign = 'center'; x.fillText('Start / Finish', 1024, 142);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; line.userData.map = t;
+    const g = new THREE.Group(), f = frame(LINE); g.position.copy(f.p); g.rotation.y = f.yaw - Math.PI / 2; line.add(g);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(18.2, 1.7), plain(0xffffff, 1.3, t)); face.position.set(0, 6, .2); g.add(face);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(18.6, 1.9, .3), box); beam.position.y = 6; g.add(beam);
+    for (const k of [-9.2, 9.2]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.3, 7, .3), post); p.position.set(k, 3.5, 0); g.add(p); }
+    const tile = new THREE.PlaneGeometry(.62, .62).rotateX(-Math.PI / 2), tiles = []; for (let i = 0; i < 20; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2) tiles.push(tile.clone().translate((i - 9.5) * .62, .02, (j - 1) * .62));
+    g.add(new THREE.Mesh(mergeGeometries(tiles), plain(0xffffff, .5)));
+    for (const k of [-1, 1]) add(line, ribbon([[k * 6.1, .02], [k * 6.24, .02]], 3), plain(0xff0008, 1.1)); }
+
   // ---------- light tunnel ----------
   const W = 9.4, H = 8.4;
   add(tunnel, ribbon([[-W, 0], [-W - .1, 4.2], [-W + 1.6, H - .5], [-5, H], [5, H], [W + 1, H], [W + 2.4, H - 1], [W + 2.4, 0]], 1.5), lit(AROUND, WALLS, { side: THREE.DoubleSide }));
@@ -185,5 +201,5 @@ export function buildScenes(scene, stops, quality) {
   const recolour = () => { colour = (colour + 1) % COLOURS.length; if (COLOURS[colour][1] !== null) want.set(COLOURS[colour][1]); return COLOURS[colour][0]; };
   // only the nearest sign can be seen in a reflection
   let at = -1; const nearest = (s) => { let b = 0, d = 1e9; stops.forEach((q, i) => { const e = Math.abs(mod(s + 12 - q.s + LEN / 2, LEN) - LEN / 2); if (e < d) d = e, b = i; }); if (b !== at) { at = b; U.uStop.value = stops[b].s; U.tSign.value = stops[b].map; } };
-  return { mirror, road, tint, recolour, nearest, show: (i) => { groups.forEach((g, j) => { g.visible = i === j; }); rail.visible = i > 0; } };
+  return { mirror, road, line, tint, recolour, nearest, show: (i) => { groups.forEach((g, j) => { g.visible = i === j; }); rail.visible = i > 0; } };
 }
