@@ -23,7 +23,10 @@ test('a lap ends on the line, and the car then rolls to a stop on the road', () 
 test('driving well beats holding everything down', () => {
   const good = lap(skilled), rough = lap(flatOut); assert.equal(good.hits, 0); assert.ok(rough.hits > 0); assert.ok(good.time < rough.time - 1, `${good.time} against ${rough.time}`);
 });
-test('the car needs steering, but a lap with none still finishes', () => { const r = lap((r, key) => { key.gas = 1; }); assert.ok(r.hits > 0); assert.ok(r.time < 90); });
+test('the car needs steering, but a lap with none still finishes', () => { const r = lap((r, key) => { key.gas = 1; }); assert.ok(r.time > lap(skilled).time * 1.3); assert.ok(r.time < 90); });
+test('steering answers quickly', () => {
+  const key = keys(), r = new Race(LEN, () => 0, key); r.step(3); Object.assign(r, { v: 25, lat: 0, across: 0 }); key.right = key.gas = 1; r.step(.3); assert.ok(r.lat > 1);
+});
 test('steering harder turns harder', () => {
   const across = (k) => { const key = keys(), r = new Race(LEN, () => 0, key); r.step(3); Object.assign(r, { v: 25, lat: 0, across: 0 }); key.right = k; for (let i = 0; i < 30; i++) r.step(1 / 60); return r.lat; };
   assert.ok(across(.3) > .2); assert.ok(across(.6) > across(.3) * 1.5); assert.ok(across(1) > across(.6) * 1.3);

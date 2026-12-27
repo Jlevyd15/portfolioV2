@@ -30,8 +30,8 @@ export class Drive {
     if (v > limit) { v = limit; a = -STOPPING; }
     this.v = v; this.s = (this.s + v * dt) % this.length;
     const home = far < 38 && v > 1, want = home ? clamp(-this.lat * .8, -1, 1) : key.right - key.left;   // line up with the bay near a stop
-    this.steer += (want - this.steer) * Math.min(1, dt * 6);
-    this.lat = clamp(this.lat + this.steer * Math.min(v * .28, 6) * dt, -5, 5);
+    this.steer += (want - this.steer) * Math.min(1, dt * (home ? 6 : 16));
+    this.lat = clamp(this.lat + this.steer * Math.min(v * (home ? .28 : .45), home ? 6 : 9.5) * dt, -5, 5);
     if (home) this.lat *= Math.exp(-dt * 1.6);
     this.pitch += (-a / 14 * .022 - this.pitch) * Math.min(1, dt * 5);
     if (far < .12 && v < 1.2) { this.v = 0; this.at = this.next; this.mode = 'stop'; this.auto = false; return true; }

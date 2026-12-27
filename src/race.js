@@ -2,8 +2,8 @@
 // On the tour the car follows the road by itself. Here it only half does: the tyres have a limit, and a corner taken too fast runs wide.
 const TOP = 40, PULL = 10.5, COAST = -2.5, BRAKE = 13, BOOST = { top: 62, pull: 19, use: .3, refill: .13 };   // metres and seconds
 const GRIP = 10.5;            // most sideways acceleration the tyres can hold
-const HELP = .5;              // share of each bend the car takes without steering
-const ACROSS = 7.5, TURN = 4; // sideways speed at full steering, and how fast the car takes it up
+const HELP = .2;              // share of each bend the car takes without steering
+const ACROSS = 10.5, TURN = 9, SNAP = 34; // sideways speed at full steering, how fast the car takes it up, and the most it can change by
 const ROAD = 6.2, WALL = 8.3; // from the middle to where the car leaves the road, and to where it touches the wall
 const STEP = 1 / 120, COUNT = 2.4;
 export const LINE = 470, GRID = 14;   // where the lap starts and ends, and how far behind it the car waits
@@ -40,13 +40,14 @@ export class Race {
     if (!racing) a = -8; else if (key.brake) a = -BRAKE;
     this.off = Math.abs(this.lat) > ROAD;
     if (this.off) a -= v * .1;
-    a -= this.slide * 7;
+    a -= this.slide * 5;
     // across it: the bend asks for more sideways grip with the square of the speed
     const want = racing ? key.right - key.left : clamp(-this.lat * .5, -1, 1), rate = v / (1 - k * this.lat), need = k * v * rate;
-    this.steer += (want - this.steer) * Math.min(1, dt * (want ? 6 : 9));
-    const grip = GRIP * (key.brake ? .85 : this.boosting ? .92 : 1) * (this.off ? .75 : 1);
-    const ask = need * (racing ? HELP : 1) + (this.steer * Math.min(ACROSS, v * .28) - this.across) * TURN, got = clamp(ask, -grip, grip);
-    this.across += (got - need) * dt;
+    this.steer += (want - this.steer) * Math.min(1, dt * (want ? 18 : 22));
+    const grip = GRIP * (key.brake ? .85 : this.boosting ? .92 : 1) * (this.off ? .75 : 1) * (1 - .35 * this.slide);   // sliding tyres hold less
+    // steering answers at once while the tyres hold; past their limit it can't pull the car back in, only slowing down can
+    const hold = clamp(need, -grip, grip), over = clamp(Math.abs(need) - grip, 0, 1), inward = SNAP * (1 - over), wide = racing ? (1 - HELP) * hold : 0;
+    this.across += (hold - need + clamp((this.steer * Math.min(ACROSS, v * .45) - this.across) * TURN - wide, need < 0 ? -inward : -SNAP, need < 0 ? SNAP : inward)) * dt;
     this.slide += (clamp((Math.abs(need) - grip) / 5, 0, 1) - this.slide) * Math.min(1, dt * 8);
     this.v = Math.max(0, v + a * dt); this.lat += this.across * dt;
     // the walls: a knock costs speed, and so does leaning on them
@@ -58,7 +59,7 @@ export class Race {
     } else if (Math.abs(this.lat) < WALL - .6) this.touching = false;
     if (this.v < .5) this.across *= Math.exp(-dt * 8);
     this.pitch += (-a / 14 * .022 - this.pitch) * Math.min(1, dt * 5);
-    this.nose += (Math.atan2(this.across, Math.max(v, 6)) + Math.sign(k) * this.slide * .13 - this.nose) * Math.min(1, dt * 9);
+    this.nose += (Math.atan2(this.across, Math.max(v, 6)) + Math.sign(k) * this.slide * .13 - this.nose) * Math.min(1, dt * 14);
     // the inside of a bend is the shorter way round
     const move = rate * dt, before = this.gone; this.gone += move; this.s = (this.s + move) % this.length;
     if (!racing) return null;

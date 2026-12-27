@@ -79,12 +79,12 @@ async function start() {
   function let_go() { down.clear(); steer(0); }
   // the pad steers by how far it is pushed, gently near the middle
   function steer(x) {
-    const far = Math.max(0, (Math.abs(x) - .06) / .94), k = Math.min(1, far) ** 1.35; pad.left = x < 0 ? k : 0; pad.right = x > 0 ? k : 0;
+    const far = Math.max(0, (Math.abs(x) - .06) / .94), k = Math.min(1, far) ** 1.15; pad.left = x < 0 ? k : 0; pad.right = x > 0 ? k : 0;
     $('#pad').style.setProperty('--left', pad.left.toFixed(3)); $('#pad').style.setProperty('--right', pad.right.toFixed(3)); update();
   }
   {
     const el = $('#pad'); let id = null;
-    const move = (e) => { const b = el.getBoundingClientRect(), r = b.width / 2, reach = r * .62; let x = (e.clientX - b.left - r) / reach, y = (e.clientY - b.top - r) / reach; const far = Math.hypot(x, y); steer(Math.min(1, Math.max(-1, x))); if (far > 1) { x /= far; y /= far; } el.style.setProperty('--x', `${x * reach}px`); el.style.setProperty('--y', `${y * reach}px`); };
+    const move = (e) => { const b = el.getBoundingClientRect(), r = b.width / 2, reach = r * .5; let x = (e.clientX - b.left - r) / reach, y = (e.clientY - b.top - r) / reach; const far = Math.hypot(x, y); steer(Math.min(1, Math.max(-1, x))); if (far > 1) { x /= far; y /= far; } el.style.setProperty('--x', `${x * reach}px`); el.style.setProperty('--y', `${y * reach}px`); };
     const up = (e) => { if (e.pointerId !== id) return; id = null; el.classList.remove('held'); el.style.setProperty('--x', '0px'); el.style.setProperty('--y', '0px'); steer(0); };
     el.addEventListener('pointerdown', (e) => { if (id !== null) return; e.preventDefault(); id = e.pointerId; el.setPointerCapture(id); el.classList.add('held'); move(e); });
     el.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
