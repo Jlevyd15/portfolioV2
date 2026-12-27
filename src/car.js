@@ -51,35 +51,30 @@ const glass = (cube, tint, colour = 0x000000, glow = 0) => new THREE.ShaderMater
       gl_FragColor = vec4(colour * (tint + glow) + reflected(reflect(v, n), 1.) * f, tint + (1. - tint) * f); }`,
 });
 
-function plate() {   // Pennsylvania-style: blue band, white field, yellow band. Rear only, as the state requires.
+function plates() {   // black and gold like the real car's, with a made-up number, front and rear
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
-  x.fillStyle = '#dcdcd4'; x.fillRect(0, 0, 512, 256); x.fillStyle = '#1b3a7a'; x.fillRect(0, 0, 512, 52); x.fillStyle = '#d9b52c'; x.fillRect(0, 214, 512, 42);
-  x.fillStyle = '#16264d'; x.textAlign = 'center'; x.font = '700 128px "Arial Narrow", Arial, sans-serif'; x.fillText('J LEVY', 256, 180);
+  x.fillStyle = '#0b0b0c'; x.fillRect(0, 0, 512, 256); x.strokeStyle = '#2b2b2d'; x.lineWidth = 10; x.strokeRect(9, 9, 494, 238);
+  x.fillStyle = '#e8a21c'; x.textAlign = 'center'; x.font = '700 40px "Arial Narrow", Arial, sans-serif'; x.fillText('CALIFORNIA', 256, 62); x.font = '700 142px "Arial Narrow", Arial, sans-serif'; x.fillText('J LEVY', 256, 204);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const m = new THREE.Mesh(new THREE.BoxGeometry(.008, .152, .305), new THREE.MeshStandardMaterial({ map: t, roughness: .5 })); m.rotation.y = 0; m.position.set(NOSE - 4.243, .508, 0); return m;
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ map: t, roughness: .45, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .35 });
+  const rear = new THREE.Mesh(new THREE.BoxGeometry(.008, .152, .305), m); rear.position.set(NOSE - 4.243, .508, 0);
+  const front = new THREE.Mesh(new THREE.BoxGeometry(.012, .160, .318), m); front.position.set(NOSE + .012, .432, 0); g.add(rear, front); return g;
 }
 
 export async function buildCar(cube) {
   const parts = await load(), std = (color, roughness, metalness = 0, x = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...x }), lamp = (hex) => new THREE.MeshBasicMaterial({ color: hex });
-  const paint = live(new THREE.MeshPhysicalMaterial({ color: 0x020203, roughness: .34, clearcoat: 1, clearcoatRoughness: .02 }), cube, true);
+  const paint = live(new THREE.MeshPhysicalMaterial({ color: 0x020206, roughness: .34, clearcoat: 1, clearcoatRoughness: .02 }), cube, true);
   const white = lamp(0xeaf1ff), red = lamp(0xff0a12), amber = std(0xb84a06, .25, 0, { emissive: 0xff5a00, emissiveIntensity: .16 });
   const M = {
     [PAINT]: paint, [GLASS]: glass(cube, .74, 0x010202), [BLACK]: live(std(0x030304, .08), cube), [SATIN]: std(0x0b0c0d, .5), [LENS]: glass(cube, .05), [DARK]: std(0x040405, .85, 0, { envMapIntensity: .35 }),
-    [CHROME]: std(0xe6e8ec, .2, 1, { envMapIntensity: 1.7 }), [RED]: std(0xc00510, .3, 0, { emissive: 0x600004, emissiveIntensity: .8 }), [LED_WHITE]: white, [LED_RED]: red, [TAIL]: glass(cube, .42, 0x5a0004, .06), [MESH]: std(0x141517, .34),
-    [RUBBER]: std(0x0c0c0d, .82), [AMBER]: amber, [WHITE]: std(0xb9a9a9, .3), [REFLECTOR]: std(0x9c0208, .15, 0, { emissive: 0x7a0004, emissiveIntensity: .6 }), [SEAT]: std(0x17181b, .95),
-    [ALLOY]: std(0xc4c7cc, .42, .75, { envMapIntensity: 1.6 }), [CALIPER]: std(0xb00a12, .3), [DISC]: std(0x85878c, .3, 1),
+    [CHROME]: std(0xe6e8ec, .2, 1, { envMapIntensity: 1.7, emissive: 0xc8ccd4, emissiveIntensity: .05 }), [RED]: std(0xc00510, .3, 0, { emissive: 0x600004, emissiveIntensity: .8 }), [LED_WHITE]: white, [LED_RED]: red, [TAIL]: glass(cube, .42, 0x5a0004, .06), [MESH]: std(0x141517, .34),
+    [RUBBER]: std(0x0c0c0d, .82), [AMBER]: amber, [WHITE]: std(0xb9a9a9, .3), [REFLECTOR]: std(0x9c0208, .15, 0, { emissive: 0x7a0004, emissiveIntensity: .6 }), [SEAT]: std(0x141416, .5),
+    [ALLOY]: std(0xdfe2e6, .36, .45, { envMapIntensity: 1.8, emissive: 0xaab0ba, emissiveIntensity: .1 }), [CALIPER]: std(0xb00a12, .3), [DISC]: std(0x85878c, .3, 1),
   };
-  // cloth like the GTI's: grey and red checks
-  M[SEAT].onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 oP;').replace('#include <begin_vertex>', '#include <begin_vertex>\noP = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 oP;').replace('#include <map_fragment>', `
-      { vec2 q = vec2(oP.z, oP.y + oP.x * .5) / .09, a = abs(fract(q) - .5); vec3 c = vec3(.012) + .05 * (step(.3, a.x) + step(.3, a.y)); c = mix(c, vec3(.35, .01, .015), max(step(a.x, .035), step(a.y, .035))); diffuseColor.rgb = c; }`);
-  };
-
   const car = new THREE.Group(), body = new THREE.Group(), wheels = [], steer = []; car.add(body);
   const mesh = (id, both) => { const m = new THREE.Mesh(geometry(parts.get(id), both), M[id % 100]); m.castShadow = [PAINT, RUBBER, ALLOY].includes(id % 100); if ([GLASS, LENS, TAIL].includes(id)) m.renderOrder = 2; return m; };
   for (const id of parts.keys()) if (id < 200) body.add(mesh(id, id < 100));
-  body.add(plate()); const floor = new THREE.Mesh(new THREE.BoxGeometry(3.9, .05, 1.35), M[DARK]); floor.position.set(0, .2, 0); body.add(floor);
+  body.add(plates()); const floor = new THREE.Mesh(new THREE.BoxGeometry(3.9, .05, 1.35), M[DARK]); floor.position.set(0, .2, 0); body.add(floor);
 
   const turning = [...parts.keys()].filter((id) => id >= 200 && id < 300).map((id) => mesh(id)), still = [...parts.keys()].filter((id) => id >= 300).map((id) => mesh(id));
   for (const [x, front] of [[AXLE.f, 1], [AXLE.r, 0]]) for (const sd of [1, -1]) {

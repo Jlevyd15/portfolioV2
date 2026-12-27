@@ -7,26 +7,29 @@ def disc(rs,na,zf):
 def nz(v,zf): r=np.hypot(v[:,0],v[:,1])+1e-9; s=(zf(r+1e-4)-zf(np.maximum(r-1e-4,0)))/2e-4; n=np.c_[-s*v[:,0]/r,-s*v[:,1]/r,np.ones(len(v))]; return n/np.linalg.norm(n,axis=1,keepdims=True)
 def pol(L): return np.array([(r*R0*np.cos(np.radians(a)),r*R0*np.sin(np.radians(a))) for a,r in L])
 arcp=lambda a,b,r,n=8:[(x,r) for x in np.linspace(a,b,n)]
-face=arcp(46,81,.96)+[(87,.83),(93,.68),(91,.50),(85,.36)]+arcp(80,55,.30,4)+[(49,.35),(47,.50),(46,.75)]
-back=arcp(52,79,.94)+[(85,.82),(91,.68),(89,.50),(83,.375)]+arcp(78,63,.335,4)+[(59,.40),(55,.55),(53,.75)]
-lug=[(.0125*np.cos(a),.0125*np.sin(a)) for a in np.linspace(0,2*np.pi,24,endpoint=False)]
-def plate(shape,s,zf,mat,depth,dmat,lugs=True,rmax=R0,bev=.0016):
-    d=disc(np.linspace(.012,rmax,34),240,zf); holes=[]
-    for k in range(5):
-        a=k*2*np.pi/5; Rm=np.array([[np.cos(a),np.sin(a)],[-np.sin(a),np.cos(a)]]); 
-        Ps=[smooth(pol(shape),160,True,s)@Rm]+([np.array(lug)@np.eye(2)+pol([(90+k*72,.245)])[0]] if lugs else [])
-        for P in Ps:
-            for o in(bev,0):
-                v2,I,O,_=split(d,polydist(P,d.v[:,:2])-o,np.linalg.norm(d.v[d.t].mean(1)[:,:2]-P.mean(0),axis=1)<.14); 
-                if o==0: d=M(v2,O); holes.append(I)
-                else: d=M(v2,np.vstack([I,O]))
-    n=nz(d.v,zf); n0=n.copy(); v=d.v
-    for H in holes:
-        b=np.unique(boundary(H)); c=v[np.unique(H)].mean(0)
-        e=boundary(H); t_=v[e[:,1]]-v[e[:,0]]; o=np.c_[-t_[:,1],t_[:,0],0*t_[:,0]]; o/=np.maximum(np.linalg.norm(o,axis=1,keepdims=True),1e-9); acc=np.zeros_like(v); np.add.at(acc,e[:,0],o);np.add.at(acc,e[:,1],o); w=acc[b]; w/=np.maximum(np.linalg.norm(w,axis=1,keepdims=True),1e-9); n[b]=n0[b]+w*.8
-        A=v[e]; q=np.stack([A[:,0],A[:,1],A[:,1]-[0,0,depth],A[:,0]-[0,0,depth]],1).reshape(-1,3); i=np.arange(len(e))[:,None]*4; fc=np.vstack([i+[0,2,1],i+[0,3,2]]); facet(dmat,q,fc,40)
-    n/=np.linalg.norm(n,axis=1,keepdims=True); u,i=np.unique(d.t,return_inverse=True); parts.append((mat,v[u],n[u],i.reshape(-1,3)))
-plate(face,.0045,dish,ALU,.006,BLACK); plate(back,.004,lambda r:dish(r)-.005,BLACK,.034,BLACK,lugs=False,rmax=.231)
+circ=lambda c,r,n=24:np.array([(c[0]+r*np.cos(a),c[1]+r*np.sin(a)) for a in np.linspace(0,2*np.pi,n,endpoint=False)])
+# traced from photos of the car: five blades with a machined face, each with a black arm along its clockwise side
+face=arcp(24,61.8,.948,12)+[(74.6,.779),(100,.18),(125,.150),(105,.13),(85,.15),(77,.215)]
+open_=arcp(25.5,60.5,.94,12)+[(65.6,.341),(56,.30),(46,.345)]
+lug=circ((0,0),.0098)
+def plate(shape,s,zf,mat,depth,dmat,lugs=None,hub=None,rmax=R0,bev=.0014,slot=None):
+    d=disc(np.linspace(.012,rmax,38),270,zf); holes=[]
+    L=[(smooth(pol(shape),200,True,s),0)]+([(lug+pol([lugs])[0],.012)] if lugs else [])+([(smooth(pol(slot),120,True,.0015),.006)] if slot else [])
+    todo=[(P@np.array([[np.cos(a),np.sin(a)],[-np.sin(a),np.cos(a)]]),fl) for a in np.arange(5)*2*np.pi/5 for P,fl in L]+([(circ((0,0),hub,60),0)] if hub else [])
+    for P,fl in todo:
+        for o in(bev,0):
+            v2,I,O,_=split(d,polydist(P,d.v[:,:2])-o,np.linalg.norm(d.v[d.t].mean(1)[:,:2]-P.mean(0),axis=1)<.15)
+            if o==0: d=M(v2,O); holes.append((I,fl))
+            else: d=M(v2,np.vstack([I,O]))
+    n=nz(d.v,zf); n0=n.copy(); v=d.v; acc=np.zeros_like(v)
+    e=boundary(d.t); e=e[np.hypot(v[e][:,:,0],v[e][:,:,1]).max(1)<rmax-1e-4]; t_=v[e[:,1]]-v[e[:,0]]; o=np.c_[t_[:,1],-t_[:,0],0*t_[:,0]]; o/=np.maximum(np.linalg.norm(o,axis=1,keepdims=True),1e-9); np.add.at(acc,e[:,0],o);np.add.at(acc,e[:,1],o)
+    b=np.unique(e); w=acc[b]; w/=np.maximum(np.linalg.norm(w,axis=1,keepdims=True),1e-9); n[b]=n0[b]+w*.8; n/=np.linalg.norm(n,axis=1,keepdims=True)
+    A=v[e]; q=np.stack([A[:,0],A[:,1],A[:,1]-[0,0,depth],A[:,0]-[0,0,depth]],1).reshape(-1,3); k=np.arange(len(e))[:,None]*4; facet(dmat,q,np.vstack([k+[0,2,1],k+[0,3,2]]),40)
+    for I,fl in holes:
+        if fl: u,k=np.unique(I,return_inverse=True); parts.append((DARK,v[u]-[0,0,fl],n0[u],k.reshape(-1,3)))
+    u,k=np.unique(d.t,return_inverse=True); parts.append((mat,v[u],n[u],k.reshape(-1,3)))
+plate(face,.0022,dish,ALU,.013,BLACK,hub=.038)
+plate(open_,.0035,lambda r:dish(r)-.011+.004*np.clip((r/R0-.8)/.15,0,1),BLACK,.032,BLACK,lugs=(85,.232),rmax=.2325,slot=[(66.5,.86),(70,.80),(82,.36),(74,.335)])
 Zx=[0,0,1.]
 lathe(ALU,[(.078,.2355),(.0815,.2375),(.083,.2405),(.082,.2425),(.078,.243)],[0,0,0],Zx,120)
 lathe(DARK,[(.060,.232),(.03,.220),(-.09,.214),(-.10,.226)],[0,0,0],Zx,80)
@@ -36,14 +39,14 @@ for z in(.050,.017,-.017,-.050): ty+=[(z+.006,.3172),(z+.0052,.3102),(z-.0052,.3
 ty+=[(-.070,.3158),(-.085,.3138),(-.0935,.3105),(-.1005,.3045),(-.107,.286),(-.1035,.262),(-.098,.247),(-.09,.236)]
 lathe(RUBBER,ty,[0,0,0],Zx,96)
 for k in range(5):  # nuts, sunk in their holes
-    c=pol([(90+k*72,.245)])[0]; lathe(CHROME,[(0,.0001),(0,.0065),(-.004,.0082),(-.02,.0085)][::-1],[c[0],c[1],.041],Zx,6)
-lathe(BLACK,[(0,.0325),(.004,.0315),(.0045,.0001)],[0,0,.051],Zx,40)
+    c=pol([(85+k*72,.232)])[0]; lathe(BLACK,[(0,.0001),(0,.0065),(-.004,.0082),(-.012,.0085)][::-1],[c[0],c[1],.036],Zx,6)
+lathe(BLACK,[(-.02,.0375),(.0,.037),(.004,.0355),(.0045,.0001)],[0,0,.051],Zx,48)
 def vwf(R,o):
     st=lambda *p:prism(CHROME,np.array(p)*R,[0,0,o],[1,0,0],[0,1,0],.0016)
     for q in(1,-1):
         st(*[(q*x,y) for x,y in((0,.07),(0,.27),(.335,.875),(.49,.80),(.085,.07))]); st(*[(q*x,y) for x,y in((0,-.05),(.105,-.05),(.355,-.62),(.72,.50),(.835,.35),(.415,-.845),(.30,-.885),(.045,-.255),(0,-.255))])
     lathe(CHROME,[(o,R),(o+.0018,R*.99),(o+.0018,R*.90),(o,R*.89)],[0,0,0],Zx,40)
-vwf(.027,.0545)
+vwf(.0315,.0552)
 for i in range(WP,len(parts)): parts[i]=(parts[i][0]+200,)+parts[i][1:]
 HP=len(parts)   # what stays still behind the wheel
 lathe(BRAKE+1,[(.018,.07),(.018,.168),(.012,.1705),(-.006,.1705),(-.012,.168)],[0,0,0],Zx,72); lathe(DARK,[(.018,.0701),(.045,.069),(.047,.060),(.047,0.001)],[0,0,0],Zx,48)
