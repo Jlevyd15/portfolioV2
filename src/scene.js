@@ -39,7 +39,7 @@ export async function createScene(stage, stops, calm) {
   let time = 0, spin = 0, roll = 0, tail = TAIL, snap = true, setting = 0, racing = false;
   function pose(dt, d) {
     const f = frame(d.s), g = frame(d.s + 3), bend = Math.atan2(f.t.z * g.t.x - f.t.x * g.t.z, f.t.dot(g.t)), ease = Math.min(1, dt * 5);
-    car.position.copy(f.p).addScaledVector(f.r, d.lat); car.rotation.y = f.yaw - (d.nose ?? d.steer * .1);
+    car.position.copy(f.p).addScaledVector(f.r, d.lat); car.rotation.y = f.yaw - (d.nose ?? d.steer * .08);
     roll += (-bend * d.v * .028 + d.steer * d.v * .0009 - roll) * ease; C.body.rotation.set(THREE.MathUtils.clamp(-roll, -.03, .03), 0, -d.pitch);
     spin -= d.v / C.WR * dt; C.wheels.forEach(({ w, sd }) => { w.rotation.z = spin * sd; });
     C.steer.forEach((h, i) => { h.rotation.y = (i % 2 ? Math.PI : 0) + bend * .9 - d.steer * .22 + (moving(d) ? 0 : .32); });   // parked with the wheels turned

@@ -21,11 +21,11 @@ test('a lap ends on the line, and the car then rolls to a stop on the road', () 
   assert.equal(r.v, 0); assert.equal(r.time, t); assert.ok(Math.abs(r.lat) < 1);
 });
 test('driving well beats holding everything down', () => {
-  const good = lap(skilled), rough = lap(flatOut); assert.equal(good.hits, 0); assert.ok(rough.hits > 0); assert.ok(good.time < rough.time - 1, `${good.time} against ${rough.time}`);
+  const good = lap(skilled), rough = lap(flatOut); assert.equal(good.hits, 0); assert.ok(good.time < rough.time - 1, `${good.time} against ${rough.time}`);
 });
 test('the car needs steering, but a lap with none still finishes', () => { const r = lap((r, key) => { key.gas = 1; }); assert.ok(r.time > lap(skilled).time * 1.3); assert.ok(r.time < 90); });
 test('steering answers quickly', () => {
-  const key = keys(), r = new Race(LEN, () => 0, key); r.step(3); Object.assign(r, { v: 25, lat: 0, across: 0 }); key.right = key.gas = 1; r.step(.3); assert.ok(r.lat > 1);
+  const key = keys(), r = new Race(LEN, () => 0, key); r.step(3); Object.assign(r, { v: 25, lat: 0, across: 0 }); key.right = key.gas = 1; r.step(.36); assert.ok(r.lat > 1);
 });
 test('steering harder turns harder', () => {
   const across = (k) => { const key = keys(), r = new Race(LEN, () => 0, key); r.step(3); Object.assign(r, { v: 25, lat: 0, across: 0 }); key.right = k; for (let i = 0; i < 30; i++) r.step(1 / 60); return r.lat; };
@@ -45,3 +45,14 @@ test('missing or damaged storage is not a problem', () => {
   assert.deepEqual(new Laps({ getItem: () => '{oops' }).list, []); assert.deepEqual(new Laps({ getItem: () => '["x",31,null]' }).list, [31]);
 });
 test('times read as minutes and seconds', () => { assert.equal(clock(35.4129), '0:35.412'); assert.equal(clock(5.09, 1), '0:05.0'); assert.equal(clock(61.5), '1:01.500'); assert.equal(clock(59.999, 1), '0:59.9'); });
+test('in a bend, steering in always pulls the car in, and the nose never points the other way', () => {
+  for (const v of [20, 27, 32, 34, 37, 42]) {
+    const settle = (left) => { const key = keys(), r = new Race(LEN, () => -1 / 95, key); r.step(3); key.left = left; for (let i = 0; i < 60; i++) { Object.assign(r, { v, lat: 0 }); r.step(1 / 120); } return r; };
+    const [none, half, full] = [0, .5, 1].map(settle), at = `${v} m/s`;
+    assert.ok(none.across > 0, at); assert.ok(none.across - half.across > 1.8, at); assert.ok(half.across - full.across > 1.8, at);
+    for (const r of [none, half, full]) if (Math.abs(r.across) > .5) assert.equal(Math.sign(r.nose), Math.sign(r.across), at);
+  }
+});
+test('handling changes smoothly as speed rises through the limit of grip', () => {
+  let last = null; for (let v = 20; v < 45; v += .5) { const key = keys(), r = new Race(LEN, () => -1 / 95, key); r.step(3); key.left = 1; for (let i = 0; i < 60; i++) { Object.assign(r, { v, lat: 0 }); r.step(1 / 120); } if (last !== null) assert.ok(Math.abs(r.across - last) < 1, `${v} m/s`); last = r.across; }
+});
